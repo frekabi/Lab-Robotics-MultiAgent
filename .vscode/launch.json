@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Python: Run Coursework Simulation",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/coursework/run_assignment.py",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}
