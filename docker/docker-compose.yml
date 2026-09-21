@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  swarm_sim:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: swarm_ros2_env
+    # Mount the parent repository directory into /workspace inside the container
+    volumes:
+      - ../:/workspace
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    # Environment variables for GUI rendering
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+    # Keep the container running in the background
+    stdin_open: true
+    tty: true
+    network_mode: host
