@@ -23,6 +23,11 @@ mkdir -p swarm_ros_bridge/launch
 cd /workspace/swarm_ws
 colcon build
 
-echo "=== ✅ Workspace Built ==="
-echo "Run this command before launching your nodes:"
-echo "source /workspace/swarm_ws/install/setup.bash"
+# 5. Automate workspace sourcing for future terminal sessions
+if ! grep -q "source /workspace/swarm_ws/install/setup.bash" ~/.bashrc; then
+    echo "source /workspace/swarm_ws/install/setup.bash" >> ~/.bashrc
+fi
+
+echo "=== ✅ Workspace Built & Environment Configured ==="
+echo "Your terminals will now load ROS 2 automatically."
+echo "You can launch the simulation with: ros2 launch swarm_ros_bridge swarm.launch.py"

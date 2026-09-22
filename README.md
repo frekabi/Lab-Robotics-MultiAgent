@@ -14,7 +14,7 @@ Welcome to the multi-agent robotics simulation framework. This environment is bu
 
 **For ROS 2 Docker Setup (Advanced):**
 * **Docker Desktop** installed and running ([docker.com](https://www.docker.com/products/docker-desktop/)).
-* **Mac Users:** Install [XQuartz](https://www.xquartz.org/). Open XQuartz, go to Preferences > Security, check "Allow connections from network clients", and restart your Mac.
+* **Mac Users:** Install [XQuartz](https://www.xquartz.org/). 
 * **Windows Users:** Install [VcXsrv](https://sourceforge.net/projects/vcxsrv/). Launch "XLaunch", select "Multiple windows", check "Disable access control", and proceed to finish.
 
 ---
@@ -72,43 +72,59 @@ Alternatively, press **F5** in VS Code to run in debug mode.
 
 For students utilizing ROS 2, a Docker container standardizes the Ubuntu 22.04 and ROS 2 Humble environment.
 
-### Automated Setup (Recommended)
-We provide an automated script that checks for Docker, waits for the engine to start, and builds the container for you. Open your terminal in the repository root and run:
+### 1. Automated Setup & Booting the Container
+We provide an automated script that checks for Docker, configures the X11 display bridge, and builds the container for you. Open your terminal in the repository root and run:
 
     chmod +x setup_environment.sh
     ./setup_environment.sh
 
 *(Note: Mac users may be prompted to complete the Docker Desktop installation wizard if it is not already installed).*
 
-### Manual Setup
-If you prefer to set up the container manually:
-
-1. **Build the Docker Image:**
-Open a terminal, navigate to the `docker/` folder, and build the image:
-
-    cd docker
-    docker compose build
-
-2. **Configure X11 Forwarding:**
-Run the following in your host terminal to allow the container to render GUIs:
-* **Mac:** `xhost + 127.0.0.1`
-* **Windows (PowerShell):** `setx DISPLAY "127.0.0.1:0.0"`
-
-3. **Start and Attach to the Container:**
-Start the container in the background (this mounts your local repository):
-
-    docker compose up -d
-
-Attach a terminal to execute your code:
+### 2. Enter the Docker Workspace
+Once the setup script finishes and the container is running in the background, attach a terminal to execute your code:
 
     docker exec -it swarm_ros2_env bash
 
-Once inside, run `pip install -e .` from the `/workspace` directory, use standard ROS 2 commands, or execute Python files.
+### 3. Build the ROS 2 Package
+Inside the container terminal, navigate to the ROS 2 workspace, compile the packages, and source the installation:
+
+    cd /workspace/swarm_ws
+    colcon build
+    source install/setup.bash
+
+### 4. Launch the Simulation
+Test the environment to ensure the Matplotlib GUI correctly bridges to your host machine:
+
+    ros2 launch swarm_ros_bridge swarm.launch.py
 
 ---
 
-## Repository Architecture
+## XQuartz Diagnosis & Setup (macOS)
 
+Docker operates in an isolated network, meaning it requires explicit permission to draw windows on your Mac's screen. If the live Matplotlib animation fails to appear, follow these steps to clear the security barrier.
+
+### Step 1: Initial XQuartz Configuration (One-Time Setup)
+1. Open **XQuartz**.
+2. Navigate to **Preferences > Security** in the top menu bar.
+3. Check the box for **"Allow connections from network clients"**.
+4. Completely quit and restart XQuartz for this setting to take effect.
+
+### Step 2: Authorize the Docker Display Bridge
+If you run the launch file and receive an `Authorization required, but no authorization protocol specified` error, or a warning that `Matplotlib is currently using agg`, XQuartz is actively rejecting Docker's graphics request.
+
+1. Leave your Docker terminal open.
+2. Open a **new, standard Mac terminal** (outside of Docker).
+3. Run the following command to drop the access control barrier:
+   ```bash
+   xhost +
+
+You should see a confirmation message: access control disabled, clients can connect from any host.
+
+Return to your Docker terminal and run ros2 launch swarm_ros_bridge swarm.launch.py again.
+
+(Note: The xhost + authorization resets every time you restart your Mac or XQuartz, so you will need to run it at the start of a new working session).
+
+### Repository Architecture
     swarm-coursework-env/
     ├── docker/                    # Dockerfile and compose configurations for ROS 2 setup
     ├── docs/                      # Coursework instructions, API docs, and tasks
@@ -124,18 +140,7 @@ Once inside, run `pip install -e .` from the `/workspace` directory, use standar
     ├── pyproject.toml             # Package setup and dependencies
     └── README.md
 
----
+### Troubleshooting
+ModuleNotFoundError: Ensure your virtual environment is active in your terminal ((.venv) should appear in your prompt) and that you ran pip install -e ..
 
-## Coursework Workflow
-
-1. **Configurations:** Customize the simulation scenario in `coursework/config_template.yaml` (e.g., number of robots, communication radius, noise levels, target formation shape).
-2. **Algorithm Implementation:** Implement your controllers inside the provided template functions in `coursework/run_assignment.py` (or individual task scripts). Your algorithms will interact with the environment via state observations and adjacency matrices.
-3. **Execution & Evaluation:** Run the assignment to visualize agent behaviors via the Pygame display and inspect quantitative convergence/formation error metrics plotted automatically via Matplotlib.
-
----
-
-## Troubleshooting
-
-* **ModuleNotFoundError:** Ensure your virtual environment is active in your terminal (`(.venv)` should appear in your prompt) and that you ran `pip install -e .`.
-* **Pygame Window Not Appearing (Linux):** If working over SSH or WSL2 without an X-server, ensure an X11 client (such as VcXsrv on Windows) is active, or use `render_mode="rgb_array"` for headless logging.
-* **Docker Display Error:** If the Matplotlib figure fails to open in Docker, ensure XQuartz/VcXsrv is running, access control is disabled, and you have run the `xhost` or `setx DISPLAY` command on your host machine.
+Pygame Window Not Appearing (Linux): If working over SSH or WSL2 without an X-server, ensure an X11 client (such as VcXsrv on Windows) is active, or use render_mode="rgb_array" for headless logging.

@@ -57,3 +57,11 @@ echo "To enter the environment and run your code, execute:"
 echo ""
 echo "    docker exec -it swarm_ros2_env bash"
 echo ""
+
+echo "=== Configuring Display Settings ==="
+if command -v xhost &> /dev/null; then
+    xhost +
+    echo "X11 display forwarding authorized."
+else
+    echo "xhost not found. Skipping X11 authorization."
+fi
