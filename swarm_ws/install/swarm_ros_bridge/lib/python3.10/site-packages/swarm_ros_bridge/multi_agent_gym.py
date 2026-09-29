@@ -46,6 +46,33 @@ class MultiAgentArena(gym.Env):
         # 0 = free space, 1 = obstacle
         self.occupancy_map = np.zeros((self.grid_y, self.grid_x), dtype=np.int8)
         
+        # Burn base obstacles into the occupancy map based on their shape
+        if self.num_obstacles > 0:
+            for obs in self.base_obstacles:
+                shape = obs['shape']
+                cx, cy = obs['center']
+                r = obs['radius']
+                
+                for gy in range(self.grid_y):
+                    for gx in range(self.grid_x):
+                        wx = gx * self.resolution
+                        wy = gy * self.resolution
+                        
+                        if shape == 'circular':
+                            if (wx - cx)**2 + (wy - cy)**2 <= r**2:
+                                self.occupancy_map[gy, gx] = 1
+                                
+                        elif shape == 'square':
+                            if abs(wx - cx) <= r and abs(wy - cy) <= r:
+                                self.occupancy_map[gy, gx] = 1
+                                
+                        elif shape == 'triangle':
+                            # Simple upright triangle: base at cy-r, peak at cy+r
+                            if (cy - r) <= wy <= (cy + r):
+                                half_width = r * (1.0 - (wy - (cy - r)) / (2 * r))
+                                if abs(wx - cx) <= half_width:
+                                    self.occupancy_map[gy, gx] = 1
+        
         # --- Gymnasium Spaces ---
         # State: [x, y, vx, vy] for each agent
         self.observation_space = spaces.Box(
@@ -115,4 +142,23 @@ class MultiAgentArena(gym.Env):
         # Wall 2: 60% across X, starting from top, facing left
         self.create_L_shape_wall(from_bottom=False, rightward=False, x_center_pct=0.6)
 
+    # --- Gymnasium Core Methods ---
     
+    def reset(self, seed=None, options=None):
+        """Resets the environment to an initial state."""
+        super().reset(seed=seed)
+        # For the ROS 2 coursework, initialization is handled by SwarmSimulation.
+        # This returns a blank state array to satisfy the Gymnasium API.
+        states = np.zeros((self.num_agents, 4), dtype=np.float32)
+        return states, {}
+        
+    def step(self, action):
+        """Takes a step in the environment."""
+        # For the ROS 2 coursework, stepping is handled by SwarmSimulation.
+        # This returns blank data to satisfy the Gymnasium API.
+        states = np.zeros((self.num_agents, 4), dtype=np.float32)
+        rewards = np.zeros(self.num_agents, dtype=np.float32)
+        terminated = False
+        truncated = False
+        info = {}
+        return states, rewards, terminated, truncated, info

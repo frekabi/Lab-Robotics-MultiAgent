@@ -6,3 +6,12 @@ build/
 .DS_Store
 *.npz
 *.log
+coursework_cs_params.yml
+# ROS bags and databases
+rosbag2_*/
+*.db3
+*.mcap
+*.bag
+
+# Simulation logs and data outputs
+*.npz
