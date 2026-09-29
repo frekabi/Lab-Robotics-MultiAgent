@@ -1,3 +1,23 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+===============================================================================
+File:               [Insert Filename Here, e.g., agent_node.py]
+Description:        [Briefly describe what this script does, e.g., ROS 2 Agent 
+                    Node for simulating average consensus and leader-follower 
+                    formation control.]
+                    
+Author:             Fatemeh Rekabi Bana
+Email:              fatemeh.rekabi-bana@durham.ac.uk
+Institution:        Durham University, Computer Science Department
+Course/Module:      [Insert Module Name/Code, e.g., Multi-Agent Systems]
+Date Created:       September 2026
+
+License:            MIT License (Free for educational and academic use)
+                    Copyright (c) 2026 Fatemeh Rekabi Bana
+===============================================================================
+"""
+
 import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist, Point
@@ -37,7 +57,7 @@ class AgentNode(Node):
         #    Note: Start with low values (e.g., 0.01 to 0.1) and increase gradually. 
         #    High gains may cause severe oscillations or system instability.
         # =========================================================
-        selected_topology = 'star_network'  # Change this to 'fully_connected' or 'hamiltonian' as needed
+        selected_topology = 'fully_connected'  # Change this to 'fully_connected' or 'hamiltonian' as needed
         self.adjacency_row = config['initial_conditions']['adjacency_matrices'][selected_topology][self.agent_id]
         
         self.controller = CoordinationAlgorithm(dt=0.1)

@@ -1,4 +1,19 @@
 #!/bin/bash
+#!/usr/bin/env bash
+# ===============================================================================
+# File:               setup.bash
+# Description:        [Brief description, e.g., Environment configuration and 
+#                     dependency installation for the coursework.]
+#                     
+# Author:             Fatemeh Rekabi Bana
+# Email:              fatemeh.rekabi-bana@durham.ac.uk
+# Institution:        Durham University, Computer Science Department
+# Course/Module:      [Insert Module Name/Code, e.g., Multi-Agent Systems]
+# Date Created:       September 2026
+#
+# License:            MIT License (Free for educational and academic use)
+#                     Copyright (c) 2026 Fatemeh Rekabi Bana
+# ===============================================================================
 set -e
 
 echo "=== Multi-Agent Robotics Environment Setup ==="

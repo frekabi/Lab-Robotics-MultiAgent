@@ -1,3 +1,23 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+===============================================================================
+File:               [Insert Filename Here, e.g., agent_node.py]
+Description:        [Briefly describe what this script does, e.g., ROS 2 Agent 
+                    Node for simulating average consensus and leader-follower 
+                    formation control.]
+                    
+Author:             Fatemeh Rekabi Bana
+Email:              fatemeh.rekabi-bana@durham.ac.uk
+Institution:        Durham University, Computer Science Department
+Course/Module:      [Insert Module Name/Code, e.g., Multi-Agent Systems]
+Date Created:       September 2026
+
+License:            MIT License (Free for educational and academic use)
+                    Copyright (c) 2026 Fatemeh Rekabi Bana
+===============================================================================
+"""
+
 import numpy as np
 import yaml
 import math
