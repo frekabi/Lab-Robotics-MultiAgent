@@ -16,16 +16,24 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='root',
-    maintainer_email='root@todo.todo',
-    description='TODO: Package description',
-    license='TODO: License declaration',
+    maintainer='Fatemeh Rekabi Bana',
+    maintainer_email='fatemeh.rekabi-bana@durham.ac.uk',
+    description='ROS 2 package for Multi-Agent Systems coursework, including consensus and aggregation scenarios.',
+    license='MIT License',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             # Register your executable nodes here:
             'sim_node = swarm_ros_bridge.sim_node:main',
             'agent_node = swarm_ros_bridge.agent_node:main',
+            
+            # New aggregation nodes:
+            'sim_aggr_node = swarm_ros_bridge.sim_aggr_node:main',
+            'agent_aggr_node = swarm_ros_bridge.agent_aggr_node:main',
+
+            # New formation nodes:
+            'sim_form_node = swarm_ros_bridge.sim_form_node:main',
+            'agent_form_node = swarm_ros_bridge.agent_form_node:main',
         ],
     },
 )

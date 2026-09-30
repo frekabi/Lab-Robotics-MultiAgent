@@ -2,15 +2,14 @@
 # -*- coding: utf-8 -*-
 """
 ===============================================================================
-File:               [Insert Filename Here, e.g., agent_node.py]
-Description:        [Briefly describe what this script does, e.g., ROS 2 Agent 
-                    Node for simulating average consensus and leader-follower 
-                    formation control.]
+File:               visualizer.py
+Description:        ROS 2 Agent Node for simulating average consensus, 
+                    aggregation, and leader-follower formation control.
                     
 Author:             Fatemeh Rekabi Bana
 Email:              fatemeh.rekabi-bana@durham.ac.uk
 Institution:        Durham University, Computer Science Department
-Course/Module:      [Insert Module Name/Code, e.g., Multi-Agent Systems]
+Course/Module:      Multi-Agent Systems
 Date Created:       September 2026
 
 License:            MIT License (Free for educational and academic use)
@@ -90,13 +89,47 @@ class EnvironmentVisualizer:
             
         self.fig_anim.canvas.draw()
         self.fig_anim.canvas.flush_events()
-        plt.pause(0.01)
+
+    def update_quiver_animation(self, current_states, velocity_magnitudes):
+        """
+        Visualizes the 3-DoF swarm dynamically using a quiver plot for headings.
+        Updates data arrays instead of clearing the axis to preserve environment elements.
+        """
+        positions = current_states[:, :2]
+        headings = current_states[:, 2]
+
+        for vel in velocity_magnitudes:
+            if vel > 0.1:
+                vel = 0.1  # Cap at max speed of 0.1 m/s
+       
+        u = vel * np.sin(headings)
+        v = vel * np.cos(headings)
+        
+        # Create quiver on the first frame if it doesn't exist
+        if not hasattr(self, 'quiver_plot'):
+            self.ax_anim.set_title("Live Swarm Orientation")
+            self.quiver_plot = self.ax_anim.quiver(positions[:, 0], positions[:, 1], u, v, 
+                                                   color='blue', scale=5, headwidth=4, alpha=0.8)
+        else:
+            # Update existing quiver efficiently
+            self.quiver_plot.set_offsets(positions)
+            self.quiver_plot.set_UVC(u, v)
+
+        # Sync the existing dots from __init__ so they follow the quiver arrows
+        for i in range(self.num_agents):
+            self.robot_dots[i].set_data([positions[i, 0]], [positions[i, 1]])
+
+        self.fig_anim.canvas.draw()
+        self.fig_anim.canvas.flush_events()
 
     def plot_states_6_subplots(self, t_data, state_history, target_points):
         """Generates a 2x3 grid showing trajectory, positions, velocities, and target errors."""
         plt.ioff()
+        if hasattr(self, 'fig_anim'):
+            plt.close(self.fig_anim)
+            
         fig, axs = plt.subplots(2, 3, figsize=(18, 10))
-        fig.subplots_adjust(right=0.85, wspace=0.3, hspace=0.3) # Compress subplots to fit right-side legend
+        fig.subplots_adjust(right=0.85, wspace=0.3, hspace=0.3) 
         fig.suptitle('Swarm States and Trajectories', fontweight='bold')
         
         num_steps = state_history.shape[0]
@@ -174,11 +207,15 @@ class EnvironmentVisualizer:
             
         fig.legend(handles=legend_elements, loc='center right', bbox_to_anchor=(0.98, 0.5), title="Legend")
             
-        plt.tight_layout(rect=[0, 0, 0.85, 1]) # Prevent subplots from overlapping the legend
+        plt.tight_layout(rect=[0, 0, 0.85, 1]) 
         plt.show(block=False)
 
     def plot_performance_metrics(self, t_data, state_history, scenario: str, target_points):
         """Plots one universal metric (Group Dispersion) and one scenario-specific metric."""
+        plt.ioff()
+        if hasattr(self, 'fig_anim'):
+            plt.close(self.fig_anim)
+            
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
         fig.subplots_adjust(right=0.85)
         fig.suptitle(f'Performance Metrics: {scenario.capitalize()}', fontweight='bold')
@@ -239,10 +276,87 @@ class EnvironmentVisualizer:
         ax2.set_xlabel("Time (s)")
         ax2.grid(True)
         
-        # Unified legend for the metrics figure
         handles, labels = ax1.get_legend_handles_labels()
         h2, l2 = ax2.get_legend_handles_labels()
         fig.legend(handles + h2, labels + l2, loc='center right', bbox_to_anchor=(0.98, 0.5), title="Metrics")
         
         plt.tight_layout(rect=[0, 0, 0.85, 1])
-        plt.show()
+        plt.show(block=True)
+
+    def plot_aggregation_metrics(self, state_history):
+        """
+        Calculates and plots the swarm's spatial cohesion over time.
+        """
+        plt.ioff()
+        if hasattr(self, 'fig_anim'):
+            plt.close(self.fig_anim)
+            
+        time_steps = state_history.shape[0]
+        num_agents = state_history.shape[1]
+        
+        centroids = np.mean(state_history, axis=1)
+        distances_to_centroid = np.linalg.norm(
+            state_history - centroids[:, np.newaxis, :], axis=2
+        )
+        
+        mean_swarm_radius = np.mean(distances_to_centroid, axis=1)
+        max_swarm_radius = np.max(distances_to_centroid, axis=1)
+        
+        fig, ax = plt.subplots(figsize=(8, 5))
+        time_axis = np.arange(time_steps) * 0.1
+        
+        ax.plot(time_axis, mean_swarm_radius, 'b-', linewidth=2, label='Mean Distance to Centroid')
+        ax.plot(time_axis, max_swarm_radius, 'r--', linewidth=1.5, alpha=0.7, label='Max Distance (Outliers)')
+        
+        ax.set_title("Aggregation Performance: Swarm Cohesion Over Time")
+        ax.set_xlabel("Time (seconds)")
+        ax.set_ylabel("Distance (m)")
+        ax.grid(True)
+        ax.legend()
+        plt.tight_layout()
+        plt.show(block=True)
+
+    def plot_formation_metrics(self, state_history):
+        """
+        Plots Alignment and Cohesiveness over time.
+        """
+        import matplotlib.pyplot as plt
+        
+        plt.ioff()
+        if hasattr(self, 'fig_anim'):
+            plt.close(self.fig_anim)
+            
+        time_steps = state_history.shape[0]
+        num_agents = state_history.shape[1]
+        time_axis = np.arange(time_steps) * 0.1
+        
+        # 1. Alignment Metric (Psi)
+        headings = state_history[:, :, 2]
+        u_vecs = np.sin(headings)
+        v_vecs = np.cos(headings)
+        
+        sum_u = np.sum(u_vecs, axis=1)
+        sum_v = np.sum(v_vecs, axis=1)
+        alignment_psi = (1.0 / num_agents) * np.sqrt(sum_u**2 + sum_v**2)
+        
+        # 2. Cohesiveness Metric (D)
+        positions = state_history[:, :, :2]
+        centroids = np.mean(positions, axis=1)
+        dist_to_centroid = np.linalg.norm(positions - centroids[:, np.newaxis, :], axis=2)
+        
+        mu_c = np.mean(dist_to_centroid, axis=1)
+        sigma_c = np.std(dist_to_centroid, axis=1)
+        cohesiveness_D = np.divide(sigma_c, mu_c, out=np.zeros_like(sigma_c), where=mu_c!=0)
+        
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+        ax1.plot(time_axis, alignment_psi, 'b-', linewidth=2)
+        ax1.set_title("Swarm Alignment (\u03c8) Over Time")
+        ax1.set_ylim(0, 1.1)
+        ax1.grid(True)
+        
+        ax2.plot(time_axis, cohesiveness_D, 'g-', linewidth=2)
+        ax2.set_title("Swarm Cohesiveness (D) Over Time")
+        ax2.grid(True)
+        
+        plt.tight_layout()
+        plt.show(block=True)

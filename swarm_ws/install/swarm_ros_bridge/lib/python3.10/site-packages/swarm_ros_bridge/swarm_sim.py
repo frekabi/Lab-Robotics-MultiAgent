@@ -80,6 +80,28 @@ class SwarmSimulation:
 
         self.state_history.append(self.states.copy())
 
+    def update_states_3dof(self, commands, dt):
+        """
+        Updates the 3-DoF state array [x, y, theta] using nonholonomic unicycle kinematics.
+        commands array shape: (num_agents, 2) where col 0 is v, col 1 is omega.
+        """
+        # states shape is (num_agents, 3)
+        v = commands[:, 0]
+        omega = commands[:, 1]
+        
+        # Extract current headings
+        theta = self.states[:, 2]
+        
+        # Apply kinematics: x_dot = v*sin(theta), y_dot = v*cos(theta)
+        self.states[:, 0] += v * np.sin(theta) * dt
+        self.states[:, 1] += v * np.cos(theta) * dt
+        self.states[:, 2] += omega * dt
+        
+        # Keep theta bounded between -pi and pi
+        self.states[:, 2] = np.arctan2(np.sin(self.states[:, 2]), np.cos(self.states[:, 2]))
+        
+        self.state_history.append(self.states.copy())
+
     def finalize(self, visualizer, scenario_type: str, target_points: np.ndarray, log_filename: str = "simulation_log.npz"):
         """
         Finalizes the simulation, invokes plotting functions, and saves a log file.
@@ -102,4 +124,7 @@ class SwarmSimulation:
         t_data = np.arange(0, len(state_history_np) * self.dt, self.dt)
         
         visualizer.plot_states_6_subplots(t_data, state_history_np, target_points)
-        visualizer.plot_performance_metrics(t_data, state_history_np, scenario_type, target_points)
+        if scenario_type == 'consensus':
+            visualizer.plot_consensus_metrics(np.array(self.state_history), target_points)
+        elif scenario_type == 'aggregation':
+            visualizer.plot_aggregation_metrics(np.array(self.state_history))
