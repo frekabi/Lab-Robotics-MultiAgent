@@ -1,3 +1,22 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+===============================================================================
+File:               agent_aggr_node.py
+Description:        ROS 2 Agent Node for simulating Artificial Potential Fields 
+                    and BEECLUST aggregation algorithms with obstacle avoidance.
+                    
+Author:             Fatemeh Rekabi Bana
+Email:              fatemeh.rekabi-bana@durham.ac.uk
+Institution:        Durham University, Computer Science Department
+Course/Module:      Multi-Agent Systems
+Date Created:       September 2026
+
+License:            MIT License (Free for educational and academic use)
+                    Copyright (c) 2026 Fatemeh Rekabi Bana
+===============================================================================
+"""
+
 import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist, Point
@@ -11,11 +30,14 @@ class AggrAgentNode(Node):
     def __init__(self):
         super().__init__('aggr_agent_controller')
         self.declare_parameter('agent_id', 0)
-        self.agent_id = self.get_parameter('agent_id').value
+        self.declare_parameter('config_file', 'coursework_aggr_params.yml')
         
-        yaml_file = 'coursework_aggr_params.yml'
+        self.agent_id = self.get_parameter('agent_id').value
+        yaml_file = self.get_parameter('config_file').get_parameter_value().string_value
+        
         if not os.path.exists(yaml_file):
-            raise FileNotFoundError
+            self.get_logger().error(f"Cannot find '{yaml_file}'. Please run coursework_aggr_init.py first.")
+            raise FileNotFoundError(f"Missing {yaml_file}")
             
         with open(yaml_file, 'r') as file:
             config = yaml.safe_load(file)
@@ -40,7 +62,12 @@ class AggrAgentNode(Node):
         
         self.subs = []
         for i in range(self.num_agents):
-            sub = self.create_subscription(Point, f'/agent_{i}/state', lambda msg, aid=i: self.state_callback(msg, aid), 10)
+            sub = self.create_subscription(
+                Point, 
+                f'/agent_{i}/state', 
+                lambda msg, aid=i: self.state_callback(msg, aid), 
+                10
+            )
             self.subs.append(sub)
             
         self.cmd_pub = self.create_publisher(Twist, f'/agent_{self.agent_id}/cmd_vel', 10)
@@ -59,6 +86,9 @@ class AggrAgentNode(Node):
             
         my_pos = self.positions[self.agent_id]
         neighbors = [self.positions[i] for i in range(self.num_agents) if i != self.agent_id and self.pos_received[i]]
+        
+        # Safety fallback in case all student tasks are commented out
+        u_agg = np.zeros(2)
 
         # =========================================================
         # STUDENT TASK 2: Potential Fields Aggregation
@@ -67,14 +97,14 @@ class AggrAgentNode(Node):
         # u_agg = self.controller.aggregation_potential_field(
         #     current_pos=my_pos,
         #     neighbor_positions=neighbors,
-        #     k_att=0.2,       # Attraction gain
-        #     k_rep=1.5,       # Peer repulsion gain
+        #     k_att=0.2,       # Attraction gain (pulls agents together)
+        #     k_rep=1.5,       # Peer repulsion gain (prevents physical overlap)
         #     rep_dist=1.5     # Distance at which agents push away instead of pull
         # )
 
         # =========================================================
         # STUDENT TASK 3: BEECLUST Aggregation
-        # 1. Comment out 'u_agg = ...' above.
+        # 1. Comment out the 'u_agg = ...' potential field block above.
         # 2. Uncomment the block below.
         # 3. Tune the threshold and timers to observe density-based clustering.
         # =========================================================
@@ -83,14 +113,13 @@ class AggrAgentNode(Node):
             current_state=self.beeclust_state,
             timer=self.beeclust_timer,
             neighbor_positions=neighbors,
-            stop_threshold=0.01,      # Distance to trigger collision
-            base_stop_time=0.2,      # Base seconds to stay stopped
-            density_multiplier=1.5,  # Extra seconds per nearby peer
+            stop_threshold=0.2,      # Detection radius to trigger a collision event
+            base_stop_time=0.50,      # Base seconds to remain stationary upon clustering
+            density_multiplier=1.5,  # Additional stationary time added per local peer
             dt=self.dt
         )
 
         # Add Environmental Obstacle Avoidance to whichever method is active
-        # Add Environmental Obstacle Avoidance
         u_obs = np.zeros(2)
         if self.has_obstacle:
             u_obs += self.controller.obstacle_avoidance(
@@ -101,7 +130,7 @@ class AggrAgentNode(Node):
                 safe_margin=1.5
             )
             
-        # Add Wall Avoidance
+        # Add Boundary Wall Avoidance
         u_wall = self.controller.wall_avoidance(
             current_pos=my_pos,
             env_size=self.env_size,
@@ -110,31 +139,35 @@ class AggrAgentNode(Node):
             safe_margin=3.0
         )
             
+        # Final control vector summation
         u_total = u_agg + u_obs + u_wall
         
-        # Publish velocity
-        cmd_msg = Twist()
+        # Velocity Saturation (Cap maximum speed to realistic limits)
         speed = np.linalg.norm(u_total)
         if speed > 2.0:
             u_total = (u_total / speed) * 2.0
             
+        # Publish velocity commands
+        cmd_msg = Twist()
         cmd_msg.linear.x, cmd_msg.linear.y = float(u_total[0]), float(u_total[1])
         self.cmd_pub.publish(cmd_msg)
         
-        # Publish coordinate
+        # Publish coordinate for logging
         coord_msg = Point()
         coord_msg.x, coord_msg.y = float(my_pos[0]), float(my_pos[1])
         self.coord_pub.publish(coord_msg)
 
-def main():
-    rclpy.init()
+def main(args=None):
+    rclpy.init(args=args)
     node = AggrAgentNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt: pass
+    except KeyboardInterrupt:
+        pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 if __name__ == '__main__':
     main()

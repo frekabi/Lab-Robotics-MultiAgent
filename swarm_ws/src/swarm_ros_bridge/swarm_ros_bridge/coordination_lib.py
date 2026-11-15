@@ -2,15 +2,14 @@
 # -*- coding: utf-8 -*-
 """
 ===============================================================================
-File:               [Insert Filename Here, e.g., agent_node.py]
-Description:        [Briefly describe what this script does, e.g., ROS 2 Agent 
-                    Node for simulating average consensus and leader-follower 
-                    formation control.]
+File:               coordination_lib.py
+Description:        Library of coordination algorithms containing all controller
+                    logic for consensus, aggregation, flocking, and formation.
                     
 Author:             Fatemeh Rekabi Bana
 Email:              fatemeh.rekabi-bana@durham.ac.uk
 Institution:        Durham University, Computer Science Department
-Course/Module:      [Insert Module Name/Code, e.g., Multi-Agent Systems]
+Course/Module:      Multi-Agent Systems
 Date Created:       September 2026
 
 License:            MIT License (Free for educational and academic use)
@@ -79,7 +78,7 @@ class CoordinationAlgorithm:
         return u
 
     # ==========================================
-    # PART 2: AGGREGATION ALGORITHMS (Placeholders)
+    # PART 2: AGGREGATION ALGORITHMS
     # ==========================================
 
     def aggregation_potential_field(self, current_pos, neighbor_positions, k_att, k_rep, rep_dist):
@@ -161,7 +160,7 @@ class CoordinationAlgorithm:
         return u, current_state, timer
 
     # ==========================================
-    # PART 3: FORMATION ALGORITHMS (Placeholders)
+    # PART 3: FORMATION ALGORITHMS
     # ==========================================
     def flocking_olfati_saber(self, current_pos, current_vel, neighbor_states, target_heading, k_cohesion, k_alignment, k_nav):
         """
@@ -261,6 +260,7 @@ class CoordinationAlgorithm:
         omega = k_omega * heading_error
         
         return v, omega
+
     # ==========================================
     # PART 4: Obstacle Avoidance (Static Geometric Obstacles)
     # ==========================================
@@ -293,6 +293,7 @@ class CoordinationAlgorithm:
             u = direction * magnitude
             
         return u
+
     def wall_avoidance(self, current_pos, env_size, wall_type, k_rep, safe_margin=1.5):
         """
         Calculates a repulsive vector away from environment boundaries and internal walls.

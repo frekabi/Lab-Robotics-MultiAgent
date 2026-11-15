@@ -322,9 +322,9 @@ if __name__ == '__main__':
     # ---------------------------------------------------------------------
     generate_coursework_cs_params(
         scenario='leader_follower', 
-        num_consensus_agents=5, 
+        num_consensus_agents=1, 
         num_leaders=5, 
-        followers_per_leader=3, 
+        followers_per_leader=1, 
         has_obstacle=False, 
         wall_type='none'
     )

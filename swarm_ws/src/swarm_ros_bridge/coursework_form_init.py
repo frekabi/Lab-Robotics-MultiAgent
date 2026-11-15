@@ -1,3 +1,22 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+===============================================================================
+File:               coursework_form_init.py
+Description:        Environment Initialisation Script for Swarm Flocking 
+                    & Formation Control Coursework (Tasks 1 & 2).
+                    
+Author:             Fatemeh Rekabi Bana
+Email:              fatemeh.rekabi-bana@durham.ac.uk
+Institution:        Durham University, Computer Science Department
+Course/Module:      Multi-Agent Systems
+Date Created:       September 2026
+
+License:            MIT License (Free for educational and academic use)
+                    Copyright (c) 2026 Fatemeh Rekabi Bana
+===============================================================================
+"""
+
 import numpy as np
 import yaml
 import math
@@ -10,7 +29,7 @@ def preview_formation_environment(env_size, initial_positions, initial_headings,
     ax.set_ylim(0, env_size)
     ax.set_aspect('equal')
     ax.grid(True)
-    ax.set_title(f"Coursework 3: {scenario.replace('_', ' ').title()}\n(Please save this figure for your report; close to continue)")
+    ax.set_title(f"Coursework 3: {scenario.replace('_', ' ').title()}\n(Please save this figure for your report; close window to continue)")
 
     u = np.sin(initial_headings)
     v = np.cos(initial_headings)
@@ -26,7 +45,7 @@ def preview_formation_environment(env_size, initial_positions, initial_headings,
             else:
                 ax.scatter(pos[0], pos[1], c='blue', marker=rotated_triangle, s=90, label='Target (Follower)' if i==len(leader_ids) else "")
 
-    ax.legend(loc='upper right', bbox_to_anchor=(1.4, 1.0))
+    ax.legend(loc='upper right', bbox_to_anchor=(1.40, 1.0))
     plt.tight_layout()
     plt.show()
 
@@ -37,9 +56,12 @@ def generate_form_params(scenario='flocking', num_agents=15, num_leaders=1, targ
     scatter_radius = env_size * 0.4 
     safe_dist = 2.0
 
+    # =========================================================
+    # VALIDATION: Check agent bounds and scenario rules
+    # =========================================================
     if scenario == 'flocking':
         if not (10 <= num_agents <= 30):
-            print("[WARNING] Flocking requires 10 to 30 agents.")
+            print(f"\n[WARNING] Flocking requires 10 to 30 agents. You requested {num_agents}.")
             sys.exit(1)
         num_leaders = 0
         leader_ids = []
@@ -47,9 +69,16 @@ def generate_form_params(scenario='flocking', num_agents=15, num_leaders=1, targ
         
     elif scenario == 'leader_follower':
         num_followers = num_agents - num_leaders
-        if not (1 <= num_leaders <= 3) or not (5 * num_leaders <= num_followers <= 10 * num_leaders):
-            print("[WARNING] Leader-Follower requires 1-3 leaders and 5-10 followers per leader.")
+        if not (1 <= num_leaders <= 3):
+            print(f"\n[WARNING] Leader-Follower requires 1-3 leaders. You requested {num_leaders}.")
             sys.exit(1)
+        if not (5 * num_leaders <= num_followers <= 10 * num_leaders):
+            print(f"\n[WARNING] Requires 5-10 followers per leader. You have {num_leaders} leaders and {num_followers} followers.")
+            sys.exit(1)
+            
+        if not (15.0 <= target_angle_deg <= 60.0):
+            print(f"\n[WARNING] Target angle {target_angle_deg} is out of bounds (15 to 60). Overriding to 30.0.")
+            target_angle_deg = 30.0
             
         leader_ids = list(range(num_leaders))
         
@@ -127,6 +156,7 @@ def generate_form_params(scenario='flocking', num_agents=15, num_leaders=1, targ
     A_prox = np.maximum(A_prox, A_prox.T)
 
     params = {
+        'scenario_type': scenario,
         'arena_params': {'num_agents': num_agents, 'env_size_x': env_size, 'env_size_y': env_size},
         'agents': {'leader_ids': leader_ids},
         'initial_conditions': {
@@ -171,29 +201,39 @@ if __name__ == '__main__':
     # Step 2: Configure the parameters inside the corresponding block.
     # =====================================================================
     
-    active_scenario = 'flocking'
-    # active_scenario = 'leader_follower'
+    active_scenario_setting = 'flocking'
+    # active_scenario_setting = 'leader_follower'
 
-    if active_scenario == 'flocking':
+    if active_scenario_setting == 'flocking':
         # -----------------------------------------------------------------
-        # SCENARIO 1: LEADERLESS FLOCKING
+        # TASK 1: LEADERLESS FLOCKING
         # -----------------------------------------------------------------
+        num_agents_setting = 15                 # Range: 10 to 30
+        neighbor_radius_setting = 6.0                  
+        max_neighbors_setting = 3               # Limits: 2 to 4
+        
         generate_form_params(
             scenario='flocking',
-            num_agents=15,
-            neighbor_radius=6.0,                  
-            max_neighbors=3                       # LIMIT: 2 to 4
+            num_agents=num_agents_setting,
+            neighbor_radius=neighbor_radius_setting,                  
+            max_neighbors=max_neighbors_setting
         )
         
-    elif active_scenario == 'leader_follower':
+    elif active_scenario_setting == 'leader_follower':
         # -----------------------------------------------------------------
-        # SCENARIO 2: VISCOELASTIC LEADER-FOLLOWER FORMATION
+        # TASK 2: VISCOELASTIC LEADER-FOLLOWER FORMATION
         # -----------------------------------------------------------------
+        num_agents_setting = 14                 # Ensure 5-10 followers per leader
+        num_leaders_setting = 2                 # Range: 1 to 3
+        target_angle_deg_setting = 30.0         # Range: 15.0 to 60.0
+        neighbor_radius_setting = 8.0                  
+        max_neighbors_setting = 4               # Limits: 2 to 4
+        
         generate_form_params(
             scenario='leader_follower',
-            num_agents=14,      
-            num_leaders=2,
-            target_angle_deg=30.0,
-            neighbor_radius=8.0,                  
-            max_neighbors=4                       # LIMIT: 2 to 4
+            num_agents=num_agents_setting,      
+            num_leaders=num_leaders_setting,
+            target_angle_deg=target_angle_deg_setting,
+            neighbor_radius=neighbor_radius_setting,                  
+            max_neighbors=max_neighbors_setting
         )

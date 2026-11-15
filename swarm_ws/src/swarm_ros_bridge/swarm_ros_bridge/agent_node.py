@@ -57,17 +57,17 @@ class AgentNode(Node):
         #    Note: Start with low values (e.g., 0.01 to 0.1) and increase gradually. 
         #    High gains may cause severe oscillations or system instability.
         # =========================================================
-        selected_topology = 'fully_connected'  # Change this to 'fully_connected' or 'hamiltonian' as needed
+        selected_topology = 'star_network'  # Change this to 'fully_connected' or 'hamiltonian' as needed
         self.adjacency_row = config['initial_conditions']['adjacency_matrices'][selected_topology][self.agent_id]
         
         self.controller = CoordinationAlgorithm(dt=0.1)
         
         # Adjust these values based on your experimental observations
         self.controller.consensus_gain = 0.01 
-        self.controller.leader_gain = 0.5 
-        self.controller.nav_gain = 2.0  
+        self.controller.leader_gain = 0.1 
+        self.controller.nav_gain = 1.0  
 
-        # ---------------------------------------------------------
+        # =========================================================
         
         self.absolute_targets = np.array(config['initial_conditions']['targets'])
         self.my_target = self.absolute_targets[self.agent_id]
@@ -126,6 +126,7 @@ class AgentNode(Node):
         # STUDENT TASK 1 & 2: Average Consensus Scenario
         # For Tasks 1 and 2, ensure the block below is UNCOMMENTED.
         # It executes peer-to-peer consensus in the error space.
+        # COMMENT OUT the Leader-Follower block below TASK3 (If it is active) for these tasks.
         # =========================================================
         # u = self.controller.consensus_average(
         #     agent_id=self.agent_id, 

@@ -1,3 +1,22 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+===============================================================================
+File:               coursework_aggr_init.py
+Description:        Environment Initialisation Script for Swarm Aggregation
+                    & Obstacle Avoidance Coursework (Task 1).
+                    
+Author:             Fatemeh Rekabi Bana
+Email:              fatemeh.rekabi-bana@durham.ac.uk
+Institution:        Durham University, Computer Science Department
+Course/Module:      Multi-Agent Systems
+Date Created:       September 2026
+
+License:            MIT License (Free for educational and academic use)
+                    Copyright (c) 2026 Fatemeh Rekabi Bana
+===============================================================================
+"""
+
 import numpy as np
 import yaml
 import math
@@ -12,7 +31,7 @@ def is_free_space(x, y, env_size, has_obstacle, wall_type, obs_x, obs_y, obs_rad
     map_center = env_size / 2.0
     
     if has_obstacle:
-        # Bounding box check for any obstacle shape
+        # Bounding box check for obstacle clearance
         if abs(x - obs_x) < (obs_radius + margin) and abs(y - obs_y) < (obs_radius + margin):
             return False
             
@@ -44,10 +63,10 @@ def preview_environment(env_size, initial_positions, has_obstacle, wall_type, ob
     map_center = env_size / 2.0
     wall_width = 0.03 * env_size
     if wall_type == 'vertical':
-        ax.add_patch(patches.Rectangle((map_center - wall_width/2, 0), wall_width, map_center, color='gray', alpha=0.6))
+        ax.add_patch(patches.Rectangle((map_center - wall_width/2, 0), wall_width, map_center, color='gray', alpha=0.6, label='Wall'))
     elif wall_type == 's_curve':
         w_thick = wall_width * 1.5
-        ax.add_patch(patches.Rectangle((env_size*0.4 - w_thick/2, 0), w_thick, env_size*0.4, color='gray', alpha=0.6))
+        ax.add_patch(patches.Rectangle((env_size*0.4 - w_thick/2, 0), w_thick, env_size*0.4, color='gray', alpha=0.6, label='Wall'))
         ax.add_patch(patches.Rectangle((env_size*0.4 - w_thick/2, env_size*0.4 - w_thick/2), env_size*0.2 + w_thick, w_thick, color='gray', alpha=0.6))
         ax.add_patch(patches.Rectangle((env_size*0.6 - w_thick/2, env_size*0.6), w_thick, env_size*0.4, color='gray', alpha=0.6))
         ax.add_patch(patches.Rectangle((env_size*0.4 - w_thick/2, env_size*0.6 - w_thick/2), env_size*0.2 + w_thick, w_thick, color='gray', alpha=0.6))
@@ -65,14 +84,14 @@ def preview_environment(env_size, initial_positions, has_obstacle, wall_type, ob
 
     ax.scatter(initial_positions[:, 0], initial_positions[:, 1], c='purple', marker='o', s=45, alpha=0.7, label='Initial Agent Spawns')
 
-    ax.legend(loc='upper right', bbox_to_anchor=(1.45, 1.0))
+    ax.legend(loc='upper right', bbox_to_anchor=(1.40, 1.0))
     plt.tight_layout()
     plt.show()
 
 def generate_aggr_params(num_agents=15, has_obstacle=True, wall_type='vertical', obs_shape='circular', num_obstacles=1, obs_size=1.8, obs_pos=None):
-    # ---------------------------------------------------------
+    # =========================================================
     # VALIDATION: Check agent bounds and obstacle rules
-    # ---------------------------------------------------------
+    # =========================================================
     if not (8 <= num_agents <= 20):
         print(f"\n[WARNING] You requested {num_agents} agents.")
         print("For optimal coursework evaluation, please select a number between 8 and 20.")
@@ -81,7 +100,6 @@ def generate_aggr_params(num_agents=15, has_obstacle=True, wall_type='vertical',
     env_size = 18.0  # Fixed larger environment for foraging
     
     if has_obstacle:
-        # Enforce obstacle limits
         if num_obstacles > 1:
             print(f"\n[WARNING] The standard coursework agent node only supports 1 obstacle.")
             print(f"Overriding num_obstacles from {num_obstacles} to 1.")
@@ -100,17 +118,12 @@ def generate_aggr_params(num_agents=15, has_obstacle=True, wall_type='vertical',
             
         obs_radius = float(obs_size)
         
-        # Position validation (ensure it doesn't overlap edges)
         safe_margin = obs_radius + 1.0
         if obs_pos is not None and len(obs_pos) == 2:
             obs_x = max(safe_margin, min(env_size - safe_margin, float(obs_pos[0])))
             obs_y = max(safe_margin, min(env_size - safe_margin, float(obs_pos[1])))
-            if obs_x != obs_pos[0] or obs_y != obs_pos[1]:
-                print(f"\n[WARNING] Obstacle position {obs_pos} is too close to the boundary.")
-                print(f"Adjusted to safe coordinates: [{obs_x:.1f}, {obs_y:.1f}]")
         else:
             obs_x, obs_y = env_size / 2.0, env_size / 2.0
-            
     else:
         num_obstacles = 0
         obs_radius = 0.0
@@ -166,34 +179,38 @@ def generate_aggr_params(num_agents=15, has_obstacle=True, wall_type='vertical',
 if __name__ == '__main__':
     # =====================================================================
     # STUDENT TASK 1: Environment Configuration
-    # Modify the parameters below to generate your specific environment.
-    # num_agents MUST be between 8 and 20.
-    # wall_type options: 'none', 'vertical', 's_curve'
-    # env_size is fixed at 18.0x18.0.
+    # Modify the parameters below to set up your aggregation experiment.
     # =====================================================================
-    
-    # 1. Choose whether the environment contains a central obstacle
+
+    # 1. Choose number of agents (Must be between 8 and 20)
+    num_agents_setting = 15
+
+    # 2. Choose boundary wall configuration
+    # Options: 'none', 'vertical', 's_curve'
+    wall_type_setting = 'vertical'
+
+    # 3. Choose whether the environment contains a central obstacle
     has_obs = True
     
-    # 2. Configure the obstacle (Only applies if has_obs = True)
+    # 4. Configure obstacle properties (Only applies if has_obs = True)
     if has_obs:
-        obs_shape = 'square'  # Options: 'circular', 'square', 'triangle'
-        obs_number = 1          # Keep at 1 for standard coursework compatibility
-        obs_size = 1.2          # Radius/Half-width. Must be between 1.0 and 3.5
-        obs_pos = [5.0, 9.0]    # [x, y] coordinates. Center is [9.0, 9.0].
+        obs_shape_setting = 'square'    # Options: 'circular', 'square', 'triangle'
+        obs_number_setting = 1          # Keep at 1 for standard coursework compatibility
+        obs_size_setting = 1.2          # Half-width/Radius (must be between 1.0 and 3.5)
+        obs_pos_setting = [5.0, 9.0]    # [x, y] coordinates in the 18x18 arena
     else:
-        obs_shape = 'none'
-        obs_number = 0
-        obs_size = 0.0
-        obs_pos = None
+        obs_shape_setting = 'none'
+        obs_number_setting = 0
+        obs_size_setting = 0.0
+        obs_pos_setting = None
 
-    # 3. Generate the configuration file
+    # 5. Generate configuration file and preview environment
     generate_aggr_params(
-        num_agents=15, 
+        num_agents=num_agents_setting, 
         has_obstacle=has_obs, 
-        wall_type='vertical',
-        obs_shape=obs_shape,
-        num_obstacles=obs_number,
-        obs_size=obs_size,
-        obs_pos=obs_pos
+        wall_type=wall_type_setting,
+        obs_shape=obs_shape_setting,
+        num_obstacles=obs_number_setting,
+        obs_size=obs_size_setting,
+        obs_pos=obs_pos_setting
     )
