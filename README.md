@@ -1,190 +1,519 @@
 # Multi-Agent Robotic Systems
 
-Welcome to the multi-agent robotics simulation framework. This environment is built on top of [OpenAI/Farama Gymnasium](https://gymnasium.farama.org/) and provides a modular testbed for distributed multi-agent algorithms, including consensus, aggregation, and formation control.
+Welcome to the multi-agent robotics simulation framework. This repository provides a modular environment for studying distributed multi-agent algorithms, including consensus, aggregation, flocking, and formation control.
+
+The core simulation environment is built on [Gymnasium](https://gymnasium.farama.org/). A ROS 2 interface is provided through a Docker environment based on Ubuntu 22.04 and ROS 2 Humble.
 
 ---
 
 ## Prerequisites
 
-**For Local Python Setup (Standard):**
-- **Python 3.10, 3.11, or 3.12** installed ([python.org](https://www.python.org/)).  
-  *(Windows users: Ensure you tick **"Add Python to PATH"** during setup).*
-- **Visual Studio Code** installed ([code.visualstudio.com](https://code.visualstudio.com/)).
-- The official **Python Extension for VS Code** (by Microsoft) installed via the Extensions tab (`Ctrl+Shift+X` or `Cmd+Shift+X`).
+### Local Python Setup
 
-**For ROS 2 Docker Setup (Advanced):**
-- **Docker Desktop** installed and running ([docker.com](https://www.docker.com/products/docker-desktop/)).
-- **Mac Users:** Install [XQuartz](https://www.xquartz.org/). 
-- **Windows Users:** Install [VcXsrv](https://sourceforge.net/projects/vcxsrv/). Launch "XLaunch", select "Multiple windows", check "Disable access control", and proceed to finish.
+Install the following software:
 
----
+- **Python 3.10, 3.11, or 3.12** ([python.org](https://www.python.org/))
+- **Git**
+- **Visual Studio Code** ([code.visualstudio.com](https://code.visualstudio.com/))
+- The official **Python extension for Visual Studio Code** by Microsoft
 
-## Getting Started: Local Python Setup
+> **Windows users:** When installing Python, select **Add Python to PATH**.
 
-### 1. Clone the Repository and Open VS Code
-Clone the coursework repository to your local machine and open it:
+### ROS 2 Docker Setup
 
-    git clone https://github.com/frekabi/Coursworks-Robotics-MultiAgent.git
-    cd Coursworks-Robotics-MultiAgent
-    code .
+For the ROS 2 coursework environment, install:
 
-### 2. Set Up the Virtual Environment
-Open the integrated terminal in VS Code (`Ctrl + \`` or `Cmd + \``) and run:
+- **Docker Desktop** ([docker.com](https://www.docker.com/products/docker-desktop/))
+- **Git**
 
-**macOS / Linux:**
+Additional graphical display software is required on some operating systems:
 
-    python3 -m venv .venv
-    source .venv/bin/activate
+- **macOS:** Install [XQuartz](https://www.xquartz.org/)
+- **Windows:** Install [VcXsrv](https://sourceforge.net/projects/vcxsrv/)
 
-**Windows (PowerShell):**
-
-    python -m venv .venv
-    .venv\Scripts\Activate.ps1
-
-> **Windows Note:** If you see an execution policy error, run PowerShell as Administrator once and execute:  
-> `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`
-
-### 3. Install the Environment in Editable Mode
-Upgrade `pip` and install the package dependencies with development links:
-
-    python -m pip install --upgrade pip
-    pip install -e .
-
-This command automatically installs all core libraries (`gymnasium`, `numpy`, `scipy`, `pygame`, `matplotlib`, `pyyaml`) and links the package so it can be imported anywhere.
-
-### 4. Configure the VS Code Interpreter
-1. Press `Ctrl + Shift + P` (or `Cmd + Shift + P` on macOS) to open the Command Palette.
-2. Search for and select **Python: Select Interpreter**.
-3. Choose the interpreter marked with `('.venv': venv)`:
-   * **Linux/macOS:** `./.venv/bin/python`
-   * **Windows:** `.\.venv\Scripts\python.exe`
-
-### 5. Verify the Setup
-Run the starter smoke test to ensure all dependencies and rendering components load correctly:
-
-    python coursework/run_assignment.py
-
-Alternatively, press **F5** in VS Code to run in debug mode.
+For VcXsrv, launch **XLaunch**, select **Multiple windows**, enable **Disable access control**, and complete the configuration.
 
 ---
 
-## Getting Started: Docker Container (ROS 2)
+# Getting Started: Local Python Setup
 
-For students utilizing ROS 2, a Docker container standardizes the Ubuntu 22.04 and ROS 2 Humble environment.
+## 1. Clone the Repository
 
-### 1. Automated Setup & Booting the Container
-We provide an automated script that checks for Docker, configures the X11 display bridge, and builds the container for you. Open your terminal in the repository root and run:
+Open a terminal and run:
 
-    chmod +x setup_environment.sh
-    ./setup_environment.sh
+```bash
+git clone https://github.com/frekabi/Coursworks-Robotics-MultiAgent.git
+cd Coursworks-Robotics-MultiAgent
+code .
+```
 
-*(Note: Mac users may be prompted to complete the Docker Desktop installation wizard if it is not already installed).*
+## 2. Create a Virtual Environment
 
-### 2. Enter the Docker Workspace
-Once the setup script finishes and the container is running in the background, attach a terminal to execute your code:
+Open the integrated terminal in Visual Studio Code.
 
-    docker exec -it swarm_ros2_env bash
+### macOS / Linux
 
-### 3. Build the ROS 2 Package
-Inside the container terminal, navigate to the ROS 2 workspace, compile the packages using symlinks so code edits take effect immediately, and source the installation:
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-    cd /workspace/swarm_ws
-    colcon build --symlink-install
-    source /opt/ros/humble/setup.bash
-    source install/setup.bash
+### Windows PowerShell
 
-### 4. Step-by-Step Guide to Running Simulations
-To run any of the coursework modules inside the container, follow this two-step workflow:
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
 
-1. **Initialize the Scenario & Generate Parameters:**
-   Navigate into the source package directory and run the initialization script corresponding to your assignment:
-   - **Coursework 1 (Consensus):**
-     `python3 src/swarm_ros_bridge/coursework_cs_init.py`
-   - **Coursework 2 (Aggregation):**
-     `python3 src/swarm_ros_bridge/coursework_aggr_init.py`
-   - **Coursework 3 (Flocking & Formation):**
-     `python3 src/swarm_ros_bridge/coursework_form_init.py`
-     
-   *(Inspect the environment preview plot, then close the figure window to finalize parameter generation).*
+If PowerShell reports an execution-policy error, run:
 
-2. **Launch the Simulation:**
-   After the configuration file (`.yml`) is generated, launch the corresponding ROS 2 launch file:
-   - **Consensus Simulation:**
-     `ros2 launch swarm_ros_bridge coursework_cs.launch.py`
-   - **Aggregation Simulation:**
-     `ros2 launch swarm_ros_bridge coursework_aggr.launch.py`
-   - **Flocking & Formation Simulation:**
-     `ros2 launch swarm_ros_bridge coursework_form.launch.py`
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+Then activate the virtual environment again.
+
+## 3. Install the Environment
+
+Upgrade `pip` and install the repository in editable mode:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -e .
+```
+
+On systems where the Python executable is named `python3`, use:
+
+```bash
+python3 -m pip install --upgrade pip
+python3 -m pip install -e .
+```
+
+This installs the required dependencies and exposes the `swarm_ros_bridge` Python package.
+
+## 4. Configure the Visual Studio Code Interpreter
+
+1. Press `Ctrl + Shift + P`, or `Cmd + Shift + P` on macOS.
+2. Select **Python: Select Interpreter**.
+3. Select the interpreter from `.venv`.
+
+Typical paths are:
+
+- **Linux/macOS:** `./.venv/bin/python`
+- **Windows:** `.\.venv\Scripts\python.exe`
+
+## 5. Verify the Installation
+
+Run:
+
+```bash
+python -c "import swarm_ros_bridge; print(swarm_ros_bridge.__file__)"
+```
+
+or, if your system uses `python3`:
+
+```bash
+python3 -c "import swarm_ros_bridge; print(swarm_ros_bridge.__file__)"
+```
+
+The command should complete without an import error.
+
+## 6. Test the Default Coursework 1 Scenario
+
+Coursework 1 uses the consensus scenario. From the repository root, run:
+
+```bash
+python swarm_ws/src/swarm_ros_bridge/coursework_cs_init.py
+```
+
+or:
+
+```bash
+python3 swarm_ws/src/swarm_ros_bridge/coursework_cs_init.py
+```
+
+A preview of the default consensus environment should appear.
+
+Inspect the environment and close the figure window to complete the parameter-generation process.
+
+> This checks the Python environment and Coursework 1 configuration. Running the complete ROS 2 simulation requires the Docker setup below.
 
 ---
 
-## XQuartz Diagnosis & Setup (macOS)
+# Getting Started: Docker and ROS 2
 
-Docker operates in an isolated network, meaning it requires explicit permission to draw windows on your Mac's screen. If the live Matplotlib animation fails to appear, follow these steps to clear the security barrier.
+The Docker environment provides a standardized **Ubuntu 22.04 and ROS 2 Humble** environment. Students do not need to install ROS 2 separately on their host machine.
 
-### Step 1: Initial XQuartz Configuration (One-Time Setup)
+## 1. Start Docker Desktop
+
+Ensure Docker Desktop is installed and running.
+
+## 2. Run the Automated Setup
+
+From the repository root, run:
+
+```bash
+chmod +x setup_environment.sh
+./setup_environment.sh
+```
+
+The setup script prepares the Docker environment and starts the container.
+
+> **macOS users:** You may be prompted to complete the Docker Desktop configuration if it has not previously been configured.
+
+## 3. Enter the Docker Container
+
+Run:
+
+```bash
+docker exec -it swarm_ros2_env bash
+```
+
+The remaining commands in this section should be executed **inside the Docker container**.
+
+> Inside the ROS 2 Docker container, use `python3` rather than `python`.
+
+## 4. Build the ROS 2 Workspace
+
+Source ROS 2 and move to the workspace:
+
+```bash
+source /opt/ros/humble/setup.bash
+cd /workspace/swarm_ws
+```
+
+For a clean build, remove any previous generated build directories:
+
+```bash
+rm -rf build install log
+```
+
+Then build using symbolic links:
+
+```bash
+colcon build --symlink-install
+```
+
+After the build completes, source the workspace:
+
+```bash
+source install/setup.bash
+```
+
+You can verify that ROS 2 can find the package using:
+
+```bash
+ros2 pkg prefix swarm_ros_bridge
+```
+
+A successful installation should return a path similar to:
+
+```text
+/workspace/swarm_ws/install/swarm_ros_bridge
+```
+
+> In each new Docker terminal, remember to source both ROS 2 and the workspace before running a simulation:
+>
+> ```bash
+> source /opt/ros/humble/setup.bash
+> source /workspace/swarm_ws/install/setup.bash
+> ```
+
+---
+
+# Running the Courseworks
+
+Each coursework follows the same two-stage workflow:
+
+1. **Generate the scenario configuration**
+2. **Launch the ROS 2 simulation**
+
+The initialization script must be run before the corresponding ROS 2 launch command because it generates the required parameter file.
+
+---
+
+## Coursework 1: Consensus
+
+This is the recommended scenario for verifying that the complete environment works correctly.
+
+From `/workspace/swarm_ws`, run:
+
+```bash
+python3 src/swarm_ros_bridge/coursework_cs_init.py
+```
+
+A preview of the default consensus scenario should appear.
+
+Inspect the scenario and close the preview window. Then launch the simulation:
+
+```bash
+ros2 launch swarm_ros_bridge coursework_cs.launch.py
+```
+
+The simulation should now run using the default Coursework 1 configuration.
+
+---
+
+## Coursework 2: Aggregation
+
+Generate the scenario:
+
+```bash
+python3 src/swarm_ros_bridge/coursework_aggr_init.py
+```
+
+Inspect and close the preview window, then launch:
+
+```bash
+ros2 launch swarm_ros_bridge coursework_aggr.launch.py
+```
+
+---
+
+## Coursework 3: Flocking and Formation
+
+Generate the scenario:
+
+```bash
+python3 src/swarm_ros_bridge/coursework_form_init.py
+```
+
+Inspect and close the preview window, then launch:
+
+```bash
+ros2 launch swarm_ros_bridge coursework_form.launch.py
+```
+
+---
+
+# Recommended Coursework Workflow
+
+For each coursework:
+
+1. Start Docker Desktop.
+2. Enter the ROS 2 container.
+3. Source ROS 2 and the workspace.
+4. Run the appropriate coursework initialization script.
+5. Inspect and close the scenario preview.
+6. Launch the corresponding ROS 2 simulation.
+7. Modify the designated student code as described in the coursework instructions.
+8. Run the scenario again to test the changes.
+
+For example, after entering a new Docker terminal:
+
+```bash
+source /opt/ros/humble/setup.bash
+source /workspace/swarm_ws/install/setup.bash
+cd /workspace/swarm_ws
+```
+
+Then, for Coursework 1:
+
+```bash
+python3 src/swarm_ros_bridge/coursework_cs_init.py
+ros2 launch swarm_ros_bridge coursework_cs.launch.py
+```
+
+---
+
+# XQuartz Diagnosis and Setup on macOS
+
+Docker operates in an isolated environment and requires permission to display graphical windows through XQuartz.
+
+## Step 1: Initial XQuartz Configuration
+
+This normally needs to be done only once.
+
 1. Open **XQuartz**.
-2. Navigate to **Preferences > Security** in the top menu bar.
-3. Check the box for **"Allow connections from network clients"**.
-4. Completely quit and restart XQuartz for this setting to take effect.
+2. Open **Settings > Security** or **Preferences > Security**, depending on your XQuartz version.
+3. Enable **Allow connections from network clients**.
+4. Completely quit and restart XQuartz.
 
-### Step 2: Authorize the Docker Display Bridge
-If you run the launch file and receive an `Authorization required, but no authorization protocol specified` error, or a warning that `Matplotlib is currently using agg`, XQuartz is actively rejecting Docker's graphics request.
+## Step 2: Authorize the Docker Display Connection
 
-1. Leave your Docker terminal open.
-2. Open a **new, standard Mac terminal** (outside of Docker).
-3. Run the following command to drop the access control barrier:
+If the simulation reports:
 
-       xhost +
+```text
+Authorization required, but no authorization protocol specified
+```
 
-You should see a confirmation message: `access control disabled, clients can connect from any host`.
+or Matplotlib reports that it is using the non-interactive `agg` backend, open a **normal macOS terminal outside Docker** and run:
 
-Return to your Docker terminal and run your `ros2 launch` command again.
+```bash
+xhost +
+```
 
-*(Note: The `xhost +` authorization resets every time you restart your Mac or XQuartz, so you will need to run it at the start of a new working session).*
+You should see a message similar to:
 
----
+```text
+access control disabled, clients can connect from any host
+```
 
-## Repository Architecture
+Return to the Docker terminal and launch the simulation again.
 
-The repository is structured to separate the core simulation modules from the ROS 2 workspace package.
-
-    Coursworks-Robotics-MultiAgent/
-    ├── docker/                           # Dockerfile and compose configurations for ROS 2 setup
-    ├── docs/                             # Coursework instructions, API docs, and tasks
-    ├── swarm_ws/                         # ROS 2 Workspace (Main Development Area)
-    │   └── src/                         
-    │       └── swarm_ros_bridge/         # Primary ROS 2 package for all courseworks
-    │           ├── launch/               # Launch files (coursework_cs.launch.py, etc.)
-    │           ├── swarm_ros_bridge/     # Core Python modules and agent nodes
-    │           │   ├── coordination_lib.py
-    │           │   ├── multi_agent_gym.py
-    │           │   ├── swarm_sim.py
-    │           │   └── visualizer.py
-    │           ├── coursework_cs_init.py # Init scripts for configuring scenarios
-    │           ├── coursework_aggr_init.py
-    │           ├── coursework_form_init.py
-    │           ├── package.xml           # ROS 2 package metadata
-    │           ├── setup.cfg            
-    │           └── setup.py              # Python package setup
-    ├── setup_environment.sh              # Automated Docker setup script
-    ├── setup_ros_workspace.sh           
-    ├── pyproject.toml                    # Package setup and dependencies
-    ├── .gitignore                       
-    ├── LICENSE                          
-    └── README.md                        
-
-*(Note: Configuration YAML files like `coursework_cs_params.yml` and simulation log archives like `ros_sim_log.npz` are generated dynamically within the package directory during runtime).*
+> This authorization may need to be repeated after restarting macOS or XQuartz.
 
 ---
 
-## Troubleshooting & FAQ
+# Repository Architecture
 
-- **`ModuleNotFoundError`:** Ensure your virtual environment is active in your local terminal (`(.venv)` should appear in your prompt) and that you ran `pip install -e .`.
-- **`FileNotFoundError` during ROS 2 launch:** If a node crashes complaining about a missing YAML file (e.g., `coursework_cs_params.yml`), make sure you executed the matching initialization script (e.g., `python3 src/swarm_ros_bridge/coursework_cs_init.py`) *before* running `ros2 launch`.
-- **Stale Code Changes Not Showing:** If you modify Python files in `src/swarm_ros_bridge/` but don't see the updates reflected at runtime, ensure you built the workspace with symlinks enabled:
-  
-      colcon build --symlink-install
-      source install/setup.bash
-      
-- **Pygame/Matplotlib Window Not Appearing (Linux/WSL2):** If working over SSH or WSL2 without a native display server, ensure an X11 client (such as VcXsrv on Windows) is active, or check that your `DISPLAY` environment variable is exported correctly.
+```text
+Coursworks-Robotics-MultiAgent/
+├── docker/                           # Docker configuration
+├── docs/                             # Coursework instructions and supporting documentation
+├── swarm_ws/                         # ROS 2 workspace
+│   └── src/
+│       └── swarm_ros_bridge/         # Main ROS 2 package
+│           ├── launch/               # ROS 2 launch files
+│           ├── swarm_ros_bridge/     # Core Python package
+│           │   ├── coordination_lib.py
+│           │   ├── multi_agent_gym.py
+│           │   ├── swarm_sim.py
+│           │   └── visualizer.py
+│           ├── coursework_cs_init.py
+│           ├── coursework_aggr_init.py
+│           ├── coursework_form_init.py
+│           ├── package.xml
+│           ├── setup.cfg
+│           └── setup.py
+├── setup_environment.sh              # Automated Docker setup
+├── setup_ros_workspace.sh            # ROS workspace setup
+├── pyproject.toml                    # Root Python package configuration
+├── .gitignore
+├── LICENSE
+└── README.md
+```
+
+The ROS 2 directories below are generated locally during a `colcon` build and should not be committed:
+
+```text
+swarm_ws/build/
+swarm_ws/install/
+swarm_ws/log/
+```
+
+Coursework parameter files and simulation logs may also be generated dynamically during execution.
+
+---
+
+# Troubleshooting
+
+## `ModuleNotFoundError: No module named 'swarm_ros_bridge'`
+
+For the local Python environment, ensure your virtual environment is active and reinstall the repository:
+
+```bash
+python -m pip install -e .
+```
+
+Verify the installation:
+
+```bash
+python -c "import swarm_ros_bridge; print(swarm_ros_bridge.__file__)"
+```
+
+Use `python3` instead of `python` where appropriate.
+
+---
+
+## ROS 2 Cannot Find `swarm_ros_bridge`
+
+Make sure ROS 2 and the workspace have both been sourced:
+
+```bash
+source /opt/ros/humble/setup.bash
+source /workspace/swarm_ws/install/setup.bash
+```
+
+Check that ROS 2 can find the package:
+
+```bash
+ros2 pkg prefix swarm_ros_bridge
+```
+
+---
+
+## `FileNotFoundError` for a Coursework YAML File
+
+The initialization script must be run before launching the corresponding simulation.
+
+For Coursework 1:
+
+```bash
+cd /workspace/swarm_ws
+python3 src/swarm_ros_bridge/coursework_cs_init.py
+```
+
+Then run:
+
+```bash
+ros2 launch swarm_ros_bridge coursework_cs.launch.py
+```
+
+---
+
+## Problems Caused by a Previous ROS 2 Build
+
+Remove the generated build directories and rebuild:
+
+```bash
+cd /workspace/swarm_ws
+rm -rf build install log
+source /opt/ros/humble/setup.bash
+colcon build --symlink-install
+source install/setup.bash
+```
+
+---
+
+## Python Code Changes Are Not Reflected
+
+Ensure that the workspace was built using:
+
+```bash
+colcon build --symlink-install
+```
+
+After rebuilding, source it again:
+
+```bash
+source install/setup.bash
+```
+
+---
+
+## Pygame or Matplotlib Window Does Not Appear
+
+Check that:
+
+- Docker Desktop is running.
+- XQuartz or VcXsrv is running when required.
+- The display configuration has been set correctly.
+- macOS users have authorized the XQuartz connection using `xhost +`.
+
+---
+
+# Clean Rebuild
+
+If you encounter unexplained ROS 2 build or package-discovery problems, perform a clean rebuild:
+
+```bash
+source /opt/ros/humble/setup.bash
+cd /workspace/swarm_ws
+rm -rf build install log
+colcon build --symlink-install
+source install/setup.bash
+```
+
+Then verify:
+
+```bash
+ros2 pkg prefix swarm_ros_bridge
+```
+
+Finally, test Coursework 1:
+
+```bash
+python3 src/swarm_ros_bridge/coursework_cs_init.py
+ros2 launch swarm_ros_bridge coursework_cs.launch.py
+```

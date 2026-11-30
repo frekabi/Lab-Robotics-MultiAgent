@@ -16,3 +16,48 @@ rosbag2_*/
 
 # Simulation logs and data outputs
 *.npz
+
+# Python virtual environments
+.venv/
+venv/
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# ROS 2 and colcon-generated directories
+build/
+install/
+log/
+swarm_ws/build/
+swarm_ws/install/
+swarm_ws/log/
+
+# Runtime-generated coursework files
+**/coursework_*_params.yml
+**/ros_sim_log.npz
+
+# Editors and operating systems
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# ROS 2 / colcon
+build/
+install/
+log/
+swarm_ws/build/
+swarm_ws/install/
+swarm_ws/log/
+
+# OS/editor files
+.DS_Store
+Thumbs.db

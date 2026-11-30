@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=68,<80", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -17,6 +17,9 @@ dependencies = [
     "pyyaml>=6.0"
 ]
 
+[tool.setuptools]
+package-dir = {"" = "swarm_ws/src/swarm_ros_bridge"}
+
 [tool.setuptools.packages.find]
-where = ["."]
-include = ["swarm_env*"]
+where = ["swarm_ws/src/swarm_ros_bridge"]
+include = ["swarm_ros_bridge*"]
