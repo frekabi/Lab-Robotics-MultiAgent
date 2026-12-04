@@ -7,10 +7,10 @@ from launch.actions import ExecuteProcess
 
 def generate_launch_description():
     # 1. Load parameters from the generated YAML file
-    yaml_file = 'coursework_cs_params.yml'
+    yaml_file = 'sim_cs_params.yml'
     
     if not os.path.exists(yaml_file):
-        raise FileNotFoundError(f"Cannot find {yaml_file}. Please run coursework_cs_init.py first.")
+        raise FileNotFoundError(f"Cannot find {yaml_file}. Please run sim_cs_init.py first.")
 
     with open(yaml_file, 'r') as f:
         config = yaml.safe_load(f)
@@ -43,7 +43,7 @@ def generate_launch_description():
     # 4. Add rosbag recording process
     # Generate a unique bag name using a timestamp to prevent overwriting errors
     timestamp = time.strftime("%Y%m%d_%H%M%S")
-    bag_name = f'coursework_cs_bag_{timestamp}'
+    bag_name = f'sim_cs_bag_{timestamp}'
     
     # Use a regex (-e) to record state, cmd_vel, and tracking_error for ALL agents dynamically
     rosbag_process = ExecuteProcess(

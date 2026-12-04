@@ -30,13 +30,13 @@ class AggrAgentNode(Node):
     def __init__(self):
         super().__init__('aggr_agent_controller')
         self.declare_parameter('agent_id', 0)
-        self.declare_parameter('config_file', 'coursework_aggr_params.yml')
+        self.declare_parameter('config_file', 'sim_aggr_params.yml')
         
         self.agent_id = self.get_parameter('agent_id').value
         yaml_file = self.get_parameter('config_file').get_parameter_value().string_value
         
         if not os.path.exists(yaml_file):
-            self.get_logger().error(f"Cannot find '{yaml_file}'. Please run coursework_aggr_init.py first.")
+            self.get_logger().error(f"Cannot find '{yaml_file}'. Please run sim_aggr_init.py first.")
             raise FileNotFoundError(f"Missing {yaml_file}")
             
         with open(yaml_file, 'r') as file:

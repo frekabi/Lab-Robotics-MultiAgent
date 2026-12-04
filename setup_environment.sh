@@ -3,7 +3,7 @@
 # ===============================================================================
 # File:               setup.bash
 # Description:        [Brief description, e.g., Environment configuration and 
-#                     dependency installation for the coursework.]
+#                     dependency installation for the simulation.]
 #                     
 # Author:             Fatemeh Rekabi Bana
 # Email:              fatemeh.rekabi-bana@durham.ac.uk

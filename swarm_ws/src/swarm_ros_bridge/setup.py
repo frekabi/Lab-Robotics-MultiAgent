@@ -18,7 +18,7 @@ setup(
     zip_safe=True,
     maintainer='Fatemeh Rekabi Bana',
     maintainer_email='fatemeh.rekabi-bana@durham.ac.uk',
-    description='ROS 2 package for Multi-Agent Systems coursework, including consensus and aggregation scenarios.',
+    description='ROS 2 package for Multi-Agent Systems simulation, including consensus and aggregation scenarios.',
     license='MIT License',
     tests_require=['pytest'],
     entry_points={

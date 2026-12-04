@@ -13,7 +13,7 @@ class FormSimNode(Node):
     def __init__(self):
         super().__init__('form_sim_node')
         
-        yaml_file = 'coursework_form_params.yml'
+        yaml_file = 'sim_form_params.yml'
         if not os.path.exists(yaml_file):
             self.get_logger().error(f"Missing {yaml_file}")
             raise FileNotFoundError

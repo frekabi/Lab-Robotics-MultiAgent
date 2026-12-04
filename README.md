@@ -21,7 +21,7 @@ Install the following software:
 
 ### ROS 2 Docker Setup
 
-For the ROS 2 coursework environment, install:
+For the ROS 2 simulation environment, install:
 
 - **Docker Desktop** ([docker.com](https://www.docker.com/products/docker-desktop/))
 - **Git**
@@ -118,25 +118,25 @@ python3 -c "import swarm_ros_bridge; print(swarm_ros_bridge.__file__)"
 
 The command should complete without an import error.
 
-## 6. Test the Default Coursework 1 Scenario
+## 6. Test the Default Simulation 1 Scenario
 
-Coursework 1 uses the consensus scenario. From the repository root, run:
+Simulation 1 uses the consensus scenario. From the repository root, run:
 
 ```bash
-python swarm_ws/src/swarm_ros_bridge/coursework_cs_init.py
+python swarm_ws/src/swarm_ros_bridge/sim_cs_init.py
 ```
 
 or:
 
 ```bash
-python3 swarm_ws/src/swarm_ros_bridge/coursework_cs_init.py
+python3 swarm_ws/src/swarm_ros_bridge/sim_cs_init.py
 ```
 
 A preview of the default consensus environment should appear.
 
 Inspect the environment and close the figure window to complete the parameter-generation process.
 
-> This checks the Python environment and Coursework 1 configuration. Running the complete ROS 2 simulation requires the Docker setup below.
+> This checks the Python environment and Simulation 1 configuration. Running the complete ROS 2 simulation requires the Docker setup below.
 
 ---
 
@@ -221,9 +221,9 @@ A successful installation should return a path similar to:
 
 ---
 
-# Running the Courseworks
+# Running the Simulations
 
-Each coursework follows the same two-stage workflow:
+Each simulations follows the same two-stage workflow:
 
 1. **Generate the scenario configuration**
 2. **Launch the ROS 2 simulation**
@@ -232,14 +232,14 @@ The initialization script must be run before the corresponding ROS 2 launch comm
 
 ---
 
-## Coursework 1: Consensus
+## Simulation 1: Consensus
 
 This is the recommended scenario for verifying that the complete environment works correctly.
 
 From `/workspace/swarm_ws`, run:
 
 ```bash
-python3 src/swarm_ros_bridge/coursework_cs_init.py
+python3 src/swarm_ros_bridge/sim_cs_init.py
 ```
 
 A preview of the default consensus scenario should appear.
@@ -247,56 +247,56 @@ A preview of the default consensus scenario should appear.
 Inspect the scenario and close the preview window. Then launch the simulation:
 
 ```bash
-ros2 launch swarm_ros_bridge coursework_cs.launch.py
+ros2 launch swarm_ros_bridge sim_cs.launch.py
 ```
 
-The simulation should now run using the default Coursework 1 configuration.
+The simulation should now run using the default Simulation 1 configuration.
 
 ---
 
-## Coursework 2: Aggregation
+## Simulation 2: Aggregation
 
 Generate the scenario:
 
 ```bash
-python3 src/swarm_ros_bridge/coursework_aggr_init.py
+python3 src/swarm_ros_bridge/sim_aggr_init.py
 ```
 
 Inspect and close the preview window, then launch:
 
 ```bash
-ros2 launch swarm_ros_bridge coursework_aggr.launch.py
+ros2 launch swarm_ros_bridge sim_aggr.launch.py
 ```
 
 ---
 
-## Coursework 3: Flocking and Formation
+## Simulation 3: Flocking and Formation
 
 Generate the scenario:
 
 ```bash
-python3 src/swarm_ros_bridge/coursework_form_init.py
+python3 src/swarm_ros_bridge/sim_form_init.py
 ```
 
 Inspect and close the preview window, then launch:
 
 ```bash
-ros2 launch swarm_ros_bridge coursework_form.launch.py
+ros2 launch swarm_ros_bridge sim_form.launch.py
 ```
 
 ---
 
-# Recommended Coursework Workflow
+# Recommended Simulation Workflow
 
-For each coursework:
+For each simulation:
 
 1. Start Docker Desktop.
 2. Enter the ROS 2 container.
 3. Source ROS 2 and the workspace.
-4. Run the appropriate coursework initialization script.
+4. Run the appropriate simulation initialization script.
 5. Inspect and close the scenario preview.
 6. Launch the corresponding ROS 2 simulation.
-7. Modify the designated student code as described in the coursework instructions.
+7. Modify the designated student code as described in the simulation instructions.
 8. Run the scenario again to test the changes.
 
 For example, after entering a new Docker terminal:
@@ -307,11 +307,11 @@ source /workspace/swarm_ws/install/setup.bash
 cd /workspace/swarm_ws
 ```
 
-Then, for Coursework 1:
+Then, for Simulation 1:
 
 ```bash
-python3 src/swarm_ros_bridge/coursework_cs_init.py
-ros2 launch swarm_ros_bridge coursework_cs.launch.py
+python3 src/swarm_ros_bridge/sim_cs_init.py
+ros2 launch swarm_ros_bridge sim_cs.launch.py
 ```
 
 ---
@@ -360,7 +360,7 @@ Return to the Docker terminal and launch the simulation again.
 ```text
 Coursworks-Robotics-MultiAgent/
 ├── docker/                           # Docker configuration
-├── docs/                             # Coursework instructions and supporting documentation
+├── docs/                             # Simulation instructions and supporting documentation
 ├── swarm_ws/                         # ROS 2 workspace
 │   └── src/
 │       └── swarm_ros_bridge/         # Main ROS 2 package
@@ -370,9 +370,9 @@ Coursworks-Robotics-MultiAgent/
 │           │   ├── multi_agent_gym.py
 │           │   ├── swarm_sim.py
 │           │   └── visualizer.py
-│           ├── coursework_cs_init.py
-│           ├── coursework_aggr_init.py
-│           ├── coursework_form_init.py
+│           ├── sim_cs_init.py
+│           ├── sim_aggr_init.py
+│           ├── sim_form_init.py
 │           ├── package.xml
 │           ├── setup.cfg
 │           └── setup.py
@@ -392,7 +392,7 @@ swarm_ws/install/
 swarm_ws/log/
 ```
 
-Coursework parameter files and simulation logs may also be generated dynamically during execution.
+Simulation parameter files and simulation logs may also be generated dynamically during execution.
 
 ---
 
@@ -433,21 +433,21 @@ ros2 pkg prefix swarm_ros_bridge
 
 ---
 
-## `FileNotFoundError` for a Coursework YAML File
+## `FileNotFoundError` for a Simulation YAML File
 
 The initialization script must be run before launching the corresponding simulation.
 
-For Coursework 1:
+For Simulation 1:
 
 ```bash
 cd /workspace/swarm_ws
-python3 src/swarm_ros_bridge/coursework_cs_init.py
+python3 src/swarm_ros_bridge/sim_cs_init.py
 ```
 
 Then run:
 
 ```bash
-ros2 launch swarm_ros_bridge coursework_cs.launch.py
+ros2 launch swarm_ros_bridge sim_cs.launch.py
 ```
 
 ---
@@ -511,9 +511,9 @@ Then verify:
 ros2 pkg prefix swarm_ros_bridge
 ```
 
-Finally, test Coursework 1:
+Finally, test Simulation 1:
 
 ```bash
-python3 src/swarm_ros_bridge/coursework_cs_init.py
-ros2 launch swarm_ros_bridge coursework_cs.launch.py
+python3 src/swarm_ros_bridge/sim_cs_init.py
+ros2 launch swarm_ros_bridge sim_cs.launch.py
 ```

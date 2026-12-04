@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """
 ===============================================================================
-File:               coursework_form_init.py
+File:               sim_form_init.py
 Description:        Environment Initialisation Script for Swarm Flocking 
-                    & Formation Control Coursework (Tasks 1 & 2).
+                    & Formation Control Simulation (Tasks 1 & 2).
                     
 Author:             Fatemeh Rekabi Bana
 Email:              fatemeh.rekabi-bana@durham.ac.uk
@@ -29,7 +29,7 @@ def preview_formation_environment(env_size, initial_positions, initial_headings,
     ax.set_ylim(0, env_size)
     ax.set_aspect('equal')
     ax.grid(True)
-    ax.set_title(f"Coursework 3: {scenario.replace('_', ' ').title()}\n(Please save this figure for your report; close window to continue)")
+    ax.set_title(f"Simulation 3: {scenario.replace('_', ' ').title()}\n(Please save this figure for your report; close window to continue)")
 
     u = np.sin(initial_headings)
     v = np.cos(initial_headings)
@@ -167,7 +167,7 @@ def generate_form_params(scenario='flocking', num_agents=15, num_leaders=1, targ
         }
     }
     
-    filename = 'coursework_form_params.yml'
+    filename = 'sim_form_params.yml'
     with open(filename, 'w') as f:
         yaml.dump(params, f, default_flow_style=False)
         

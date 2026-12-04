@@ -4,10 +4,10 @@ from launch import LaunchDescription
 from launch_ros.actions import Node
 
 def generate_launch_description():
-    yaml_file = 'coursework_form_params.yml'
+    yaml_file = 'sim_form_params.yml'
     
     if not os.path.exists(yaml_file):
-        raise FileNotFoundError(f"Configuration file {yaml_file} not found. Run coursework_form_init.py first.")
+        raise FileNotFoundError(f"Configuration file {yaml_file} not found. Run sim_form_init.py first.")
         
     with open(yaml_file, 'r') as file:
         config = yaml.safe_load(file)

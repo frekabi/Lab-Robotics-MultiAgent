@@ -57,7 +57,7 @@ def preview_environment(env_size, targets, initial_positions, has_obstacle, wall
     ax.set_ylim(0, env_size)
     ax.set_aspect('equal')
     ax.grid(True)
-    ax.set_title(f"Coursework Environment Preview: {scenario.replace('_', ' ').title()}\n(Close window to accept or re-run)")
+    ax.set_title(f"Simulation Environment Preview: {scenario.replace('_', ' ').title()}\n(Close window to accept or re-run)")
 
     map_center = env_size / 2.0
     wall_width = 0.03 * env_size
@@ -101,7 +101,7 @@ def preview_environment(env_size, targets, initial_positions, has_obstacle, wall
     plt.tight_layout()
     plt.show()
 
-def generate_coursework_cs_params(scenario='average_consensus', num_consensus_agents=5, num_leaders=3, followers_per_leader=2, agent_radius=0.5, has_obstacle=False, wall_type='none'):
+def generate_sim_cs_params(scenario='average_consensus', num_consensus_agents=5, num_leaders=3, followers_per_leader=2, agent_radius=0.5, has_obstacle=False, wall_type='none'):
     """
     scenario options: 'average_consensus', 'leader_follower'
     """
@@ -263,11 +263,11 @@ def generate_coursework_cs_params(scenario='average_consensus', num_consensus_ag
         }
     }
     
-    with open('coursework_cs_params.yml', 'w') as f:
+    with open('sim_cs_params.yml', 'w') as f:
         yaml.dump(params, f, default_flow_style=False)
         
     print(f"\n===========================================================")
-    print(f" GENERATED COURSEWORK PARAMETERS: {scenario.upper()}")
+    print(f" GENERATED SIMULATION PARAMETERS: {scenario.upper()}")
     print(f"===========================================================")
     print(f" Total Agents: {total_agents}")
     if scenario == 'leader_follower':
@@ -288,7 +288,7 @@ if __name__ == '__main__':
     # =====================================================================
     # STUDENT TASK: Environment Configuration
     # Uncomment exactly ONE of the function calls below to generate your 
-    # coursework environment. 
+    # simulation environment. 
     # =====================================================================
 
     # ---------------------------------------------------------------------
@@ -301,7 +301,7 @@ if __name__ == '__main__':
     # - has_obstacle: True or False. Set to True to spawn a geometric obstacle.
     # - wall_type: Choose 'none', 'vertical', or 's_curve' for boundary walls.
     # ---------------------------------------------------------------------
-    # generate_coursework_cs_params(
+    # generate_sim_cs_params(
     #     scenario='average_consensus', 
     #     num_consensus_agents=10,  
     #     has_obstacle=False, 
@@ -320,7 +320,7 @@ if __name__ == '__main__':
     # - has_obstacle: True or False. Set to True to spawn a geometric obstacle.
     # - wall_type: Choose 'none', 'vertical', or 's_curve' for boundary walls.
     # ---------------------------------------------------------------------
-    generate_coursework_cs_params(
+    generate_sim_cs_params(
         scenario='leader_follower', 
         num_consensus_agents=1, 
         num_leaders=5, 

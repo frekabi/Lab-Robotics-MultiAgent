@@ -167,14 +167,14 @@ class MultiAgentArena(gym.Env):
     def reset(self, seed=None, options=None):
         """Resets the environment to an initial state."""
         super().reset(seed=seed)
-        # For the ROS 2 coursework, initialization is handled by SwarmSimulation.
+        # For the ROS 2 simulation, initialization is handled by SwarmSimulation.
         # This returns a blank state array to satisfy the Gymnasium API.
         states = np.zeros((self.num_agents, 4), dtype=np.float32)
         return states, {}
         
     def step(self, action):
         """Takes a step in the environment."""
-        # For the ROS 2 coursework, stepping is handled by SwarmSimulation.
+        # For the ROS 2 simulation, stepping is handled by SwarmSimulation.
         # This returns blank data to satisfy the Gymnasium API.
         states = np.zeros((self.num_agents, 4), dtype=np.float32)
         rewards = np.zeros(self.num_agents, dtype=np.float32)

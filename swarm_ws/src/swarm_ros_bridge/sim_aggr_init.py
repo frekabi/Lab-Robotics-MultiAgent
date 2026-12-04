@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """
 ===============================================================================
-File:               coursework_aggr_init.py
+File:               sim_aggr_init.py
 Description:        Environment Initialisation Script for Swarm Aggregation
-                    & Obstacle Avoidance Coursework (Task 1).
+                    & Obstacle Avoidance Simulation (Task 1).
                     
 Author:             Fatemeh Rekabi Bana
 Email:              fatemeh.rekabi-bana@durham.ac.uk
@@ -58,7 +58,7 @@ def preview_environment(env_size, initial_positions, has_obstacle, wall_type, ob
     ax.set_ylim(0, env_size)
     ax.set_aspect('equal')
     ax.grid(True)
-    ax.set_title("Coursework Aggregation Environment Preview\n(Please save this figure for your report; close window to continue)")
+    ax.set_title("Simulation Aggregation Environment Preview\n(Please save this figure for your report; close window to continue)")
 
     map_center = env_size / 2.0
     wall_width = 0.03 * env_size
@@ -94,14 +94,14 @@ def generate_aggr_params(num_agents=15, has_obstacle=True, wall_type='vertical',
     # =========================================================
     if not (8 <= num_agents <= 20):
         print(f"\n[WARNING] You requested {num_agents} agents.")
-        print("For optimal coursework evaluation, please select a number between 8 and 20.")
+        print("For optimal simulation evaluation, please select a number between 8 and 20.")
         sys.exit(1)
 
     env_size = 18.0  # Fixed larger environment for foraging
     
     if has_obstacle:
         if num_obstacles > 1:
-            print(f"\n[WARNING] The standard coursework agent node only supports 1 obstacle.")
+            print(f"\n[WARNING] The standard simulation agent node only supports 1 obstacle.")
             print(f"Overriding num_obstacles from {num_obstacles} to 1.")
             num_obstacles = 1
             
@@ -160,7 +160,7 @@ def generate_aggr_params(num_agents=15, has_obstacle=True, wall_type='vertical',
         }
     }
     
-    filename = 'coursework_aggr_params.yml'
+    filename = 'sim_aggr_params.yml'
     with open(filename, 'w') as f:
         yaml.dump(params, f, default_flow_style=False)
         
@@ -195,7 +195,7 @@ if __name__ == '__main__':
     # 4. Configure obstacle properties (Only applies if has_obs = True)
     if has_obs:
         obs_shape_setting = 'square'    # Options: 'circular', 'square', 'triangle'
-        obs_number_setting = 1          # Keep at 1 for standard coursework compatibility
+        obs_number_setting = 1          # Keep at 1 for standard simulation compatibility
         obs_size_setting = 1.2          # Half-width/Radius (must be between 1.0 and 3.5)
         obs_pos_setting = [5.0, 9.0]    # [x, y] coordinates in the 18x18 arena
     else:

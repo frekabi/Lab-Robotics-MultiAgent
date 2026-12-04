@@ -13,7 +13,7 @@ class SwarmAggrSimNode(Node):
     def __init__(self):
         super().__init__('swarm_aggr_sim_node')
         
-        yaml_file = 'coursework_aggr_params.yml'
+        yaml_file = 'sim_aggr_params.yml'
         if not os.path.exists(yaml_file):
             self.get_logger().error(f"Missing {yaml_file}")
             raise FileNotFoundError

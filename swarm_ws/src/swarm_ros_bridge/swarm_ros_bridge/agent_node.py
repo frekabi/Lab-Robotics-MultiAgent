@@ -33,7 +33,7 @@ class AgentNode(Node):
         self.declare_parameter('agent_id', 0)
         self.agent_id = self.get_parameter('agent_id').value
         
-        yaml_file = 'coursework_cs_params.yml'
+        yaml_file = 'sim_cs_params.yml'
         if not os.path.exists(yaml_file):
             self.get_logger().error(f"Cannot find {yaml_file}")
             raise FileNotFoundError
