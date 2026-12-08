@@ -120,7 +120,7 @@ class FormAgentNode(Node):
         u_cartesian = np.zeros(2)
 
         # -----------------------------------------------------------------
-        # TASK 1: Leaderless Flocking (Olfati-Saber)
+        # TASK 1: Leaderless Flocking (Olfati-Saber) - flocking olfati saber Block
         # Uncomment the block below and tune the parameters to achieve a 
         # highly cohesive, aligned flock moving in a consensus direction.
         # -----------------------------------------------------------------
@@ -135,7 +135,7 @@ class FormAgentNode(Node):
         # )
 
         # -----------------------------------------------------------------
-        # TASK 2: Viscoelastic Leader-Follower Formation
+        # TASK 2: Viscoelastic Leader-Follower Formation -- viscoelastic formation block
         # 1. Comment out the flocking block above.
         # 2. Uncomment the block below.
         # 3. Tune the parameters to minimise the formation tracking error.

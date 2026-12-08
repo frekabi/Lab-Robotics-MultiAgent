@@ -42,7 +42,7 @@ For VcXsrv, launch **XLaunch**, select **Multiple windows**, enable **Disable ac
 Open a terminal and run:
 
 ```bash
-git clone https://github.com/frekabi/Coursworks-Robotics-MultiAgent.git
+git clone https://github.com/frekabi/Lab-Robotics-MultiAgent.git 
 cd Coursworks-Robotics-MultiAgent
 code .
 ```
