@@ -582,52 +582,52 @@ class SimNodeLab1(Node):
         pass  # Safe no-op until STUDENT TASK 2 is completed.
 
         # --- UNCOMMENT FOR TASK 2 (and edit the 3 marked variables) ---
-        import rosbag2_py
-        
-        storage_plugin = 'sqlite3'            # <-- Change to 'sqlite3'
-        bag_prefix = 'lab1_sweep_4agents'     # <-- Change to 'lab1_sweep_4agents'
-        record_duration_sec = 40.0               # <-- Change to 40.0 (seconds)
-        
-        if storage_plugin != 'sqlite3' or 'CHANGE_ME' in bag_prefix or record_duration_sec <= 0.0:
-            self.get_logger().error(
-                "STUDENT TASK 2 incomplete: set storage_plugin='sqlite3', "
-                "remove 'CHANGE_ME' from bag_prefix, and set record_duration_sec > 0."
-            )
-            return
-        
-        os.makedirs(self.bag_output_dir, exist_ok=True)
-        timestamp = time.strftime('%Y%m%d_%H%M%S')
-        self.bag_path = os.path.join(self.bag_output_dir, f'{bag_prefix}_{timestamp}')
-        
-        self.bag_writer = rosbag2_py.SequentialWriter()
-        self.bag_writer.open(
-            rosbag2_py.StorageOptions(uri=self.bag_path, storage_id=storage_plugin),
-            rosbag2_py.ConverterOptions(
-                input_serialization_format='cdr',
-                output_serialization_format='cdr',
-            ),
-        )
-        
-        for i in range(self.num_agents):
-            for topic_name, msg_type in (
-                (f'/agent_{i}/pose', 'geometry_msgs/msg/PoseStamped'),
-                (f'/agent_{i}/vel', 'geometry_msgs/msg/Twist'),
-            ):
-                self.bag_writer.create_topic(
-                    rosbag2_py.TopicMetadata(
-                        name=topic_name,
-                        type=msg_type,
-                        serialization_format='cdr',
-                    )
-                )
-                self.bag_topics_created.add(topic_name)
-        
-        self.record_duration_sec = float(record_duration_sec)
-        self.bag_start_mono = time.monotonic()
-        self.get_logger().info(
-            f'Rosbag recording started -> {self.bag_path} '
-            f'(storage={storage_plugin}, duration={self.record_duration_sec:.1f} s)'
-        )
+        # import rosbag2_py
+        #
+        # storage_plugin = 'CHANGE_ME'            # <-- Change to 'sqlite3'
+        # bag_prefix = 'lab1_sweep_CHANGE_ME'     # <-- Change to 'lab1_sweep_4agents'
+        # record_duration_sec = 0.0               # <-- Change to 40.0 (seconds)
+        #
+        # if storage_plugin != 'sqlite3' or 'CHANGE_ME' in bag_prefix or record_duration_sec <= 0.0:
+        #     self.get_logger().error(
+        #         "STUDENT TASK 2 incomplete: set storage_plugin='sqlite3', "
+        #         "remove 'CHANGE_ME' from bag_prefix, and set record_duration_sec > 0."
+        #     )
+        #     return
+        #
+        # os.makedirs(self.bag_output_dir, exist_ok=True)
+        # timestamp = time.strftime('%Y%m%d_%H%M%S')
+        # self.bag_path = os.path.join(self.bag_output_dir, f'{bag_prefix}_{timestamp}')
+        #
+        # self.bag_writer = rosbag2_py.SequentialWriter()
+        # self.bag_writer.open(
+        #     rosbag2_py.StorageOptions(uri=self.bag_path, storage_id=storage_plugin),
+        #     rosbag2_py.ConverterOptions(
+        #         input_serialization_format='cdr',
+        #         output_serialization_format='cdr',
+        #     ),
+        # )
+        #
+        # for i in range(self.num_agents):
+        #     for topic_name, msg_type in (
+        #         (f'/agent_{i}/pose', 'geometry_msgs/msg/PoseStamped'),
+        #         (f'/agent_{i}/vel', 'geometry_msgs/msg/Twist'),
+        #     ):
+        #         self.bag_writer.create_topic(
+        #             rosbag2_py.TopicMetadata(
+        #                 name=topic_name,
+        #                 type=msg_type,
+        #                 serialization_format='cdr',
+        #             )
+        #         )
+        #         self.bag_topics_created.add(topic_name)
+        #
+        # self.record_duration_sec = float(record_duration_sec)
+        # self.bag_start_mono = time.monotonic()
+        # self.get_logger().info(
+        #     f'Rosbag recording started -> {self.bag_path} '
+        #     f'(storage={storage_plugin}, duration={self.record_duration_sec:.1f} s)'
+        # )
 
     def record_to_rosbag(self, topic_name: str, msg) -> None:
         if self.bag_writer is None or self.bag_closed:
