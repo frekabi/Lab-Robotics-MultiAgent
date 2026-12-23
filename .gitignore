@@ -13,9 +13,13 @@ rosbag2_*/
 *.db3
 *.mcap
 *.bag
-
+*.yml
+*.png
+*.gif
 # Simulation logs and data outputs
 *.npz
+*.csv
+
 
 # Python virtual environments
 .venv/

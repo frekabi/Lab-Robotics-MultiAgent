@@ -34,6 +34,10 @@ setup(
             # New formation nodes:
             'sim_form_node = swarm_ros_bridge.sim_form_node:main',
             'agent_form_node = swarm_ros_bridge.agent_form_node:main',
+
+            'sim_node_lab1 = swarm_ros_bridge.sim_node_lab1:main',
+            'agent_node_lab1 = swarm_ros_bridge.agent_node_lab1:main',
+
         ],
     },
 )
