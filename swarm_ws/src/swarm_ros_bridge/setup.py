@@ -49,6 +49,9 @@ setup(
             'agent_node_lab3 = swarm_ros_bridge.agent_node_lab3:main',
             'sim_lab3_replay = swarm_ros_bridge.sim_lab3_replay:main',
 
+            'sim_node_lab4 = swarm_ros_bridge.sim_node_lab4:main',
+            'agent_node_lab4 = swarm_ros_bridge.agent_node_lab4:main',
+            'sim_lab4_replay = swarm_ros_bridge.sim_lab4_replay:main',
         ],
     },
 )

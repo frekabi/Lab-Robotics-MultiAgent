@@ -162,11 +162,11 @@ def get_lab3_student_settings() -> Dict[str, Any]:
     #   - epsilon : gain used when controller_mode == 'first_order'
     # -------------------------------------------------------------------------
     settings["formation"] = {
-        "k":       0.08,   # Try 0.03 (below k_max), 0.08, 0.20, 0.50 (sensitivity!)
+        "k":       0.05,   # Satisfies Corollary 2 on PROX (k_max=0.0525); try 0.02, 0.05, 0.10, 0.15
         "c":       0.80,   # Try 0.0 (undamped), 0.25, 0.80, 1.90
-        "gamma":   0.16,   # Leader target attraction
-        "gamma_c": 0.08,   # Leader velocity damping (set 0.0 for coursework baseline)
-        "epsilon": 0.20,   # First-order formation coupling gain
+        "gamma":   0.16,   # Scout/leader target attraction
+        "gamma_c": 0.40,   # Scout/leader velocity damping
+        "epsilon": 0.20,   # First-order formation baseline gain
     }
 
     # -------------------------------------------------------------------------

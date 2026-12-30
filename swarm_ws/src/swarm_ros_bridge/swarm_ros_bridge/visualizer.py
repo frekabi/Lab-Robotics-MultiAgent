@@ -119,6 +119,28 @@ LAB3_SWEEP_STYLES = [
     (DARK_TEAL,   '--', 'v'),
 ]
 
+DARK_AMBER = '#B45309'
+
+# Lab 4 Aggregation Algorithm & BEECLUST 4-State FSM Styles (Lecture 7)
+LAB4_ALGO_STYLES = {
+    'potential_field':  (DARK_BLUE,   '-',  'o', 'Artificial Potential Field (APF)'),
+    'beeclust_density': (DARK_BROWN,  '--', 's', 'BEECLUST (Density-Based)'),
+    'beeclust_cue':     (DARK_GREEN,  '-.', '^', 'BEECLUST (Cue-Modulated)'),
+}
+
+# Integer FSM codes shared across agent_node_lab4, sim_node_lab4, and visualizer:
+#   0 = MOVE_FORWARD / moving
+#   1 = AVOID_WALL / obstacle bounce
+#   2 = WAIT / stopped (clustered)
+#   3 = TURN_RANDOM / clearing neighbour
+LAB4_FSM_META = {
+    0: ('MOVE_FORWARD', '#0C4A6E'),
+    1: ('AVOID_WALL',   '#B45309'),
+    2: ('WAIT (Stop)',  '#047857'),
+    3: ('TURN_RANDOM',  '#6D28D9'),
+}
+
+LAB4_SWEEP_STYLES = list(LAB3_SWEEP_STYLES)
 
 class EnvironmentVisualizer:
     def __init__(
@@ -131,7 +153,10 @@ class EnvironmentVisualizer:
         leader_indices: list = None,
         lab2_mode: bool = False,
         lab3_mode: bool = False,
+        lab4_mode: bool = False,
         enable_live: bool = True,
+
+        
     ):
         """
         Initializes the visualizer with environment boundaries, optional
@@ -153,6 +178,10 @@ class EnvironmentVisualizer:
         self.enable_live = bool(enable_live and self.has_display)
         self.lab2_mode = bool(lab2_mode)
         self.lab3_mode = bool(lab3_mode)
+        self.lab4_mode = bool(lab4_mode)
+        self.lab4_cfg = {}
+        self.ax_lab4_metrics_top = None
+        self.ax_lab4_metrics_bot = None
 
         # Lab 2 & Lab 3 dedicated dashboard state attributes
         self.lab2_cfg = {}
@@ -165,8 +194,9 @@ class EnvironmentVisualizer:
         self.trajectory_lines = []
         self.robot_dots = []
 
-        if not self.lab2_mode and not self.lab3_mode:
+        if not self.lab2_mode and not self.lab3_mode and not self.lab4_mode:
             self._init_standard_live_animation()
+
 
     def _init_standard_live_animation(self):
         """Original single-panel live animation setup (backward compatible with coursework)."""
@@ -244,6 +274,7 @@ class EnvironmentVisualizer:
         expected_eq: np.ndarray,
         spectral_info: dict = None,
         enable_live: bool = True,
+        
     ):
         """
         Configure the visualizer for Lab 2 discrete-time consensus runs.
@@ -251,6 +282,7 @@ class EnvironmentVisualizer:
         self._close_live_animation()
         self.lab2_mode = True
         self.lab3_mode = False
+        self.lab4_mode = False
         self.enable_live = bool(enable_live and self.has_display)
         self.lab2_cfg = {
             'adjacency': np.asarray(adjacency, dtype=float),
@@ -1036,6 +1068,7 @@ class EnvironmentVisualizer:
         self._close_live_animation()
         self.lab2_mode = False
         self.lab3_mode = True
+        self.lab4_mode = False
         self.enable_live = bool(enable_live and self.has_display)
         if leader_indices is not None:
             self.leader_indices = list(leader_indices)
@@ -1067,6 +1100,7 @@ class EnvironmentVisualizer:
             self.ax_anim = self.fig_anim.add_axes([0.058, 0.120, 0.435, 0.745])
             self.ax_lab3_metrics_top = self.fig_anim.add_axes([0.568, 0.535, 0.405, 0.330])
             self.ax_lab3_metrics_bot = self.fig_anim.add_axes([0.568, 0.120, 0.405, 0.320])
+            
 
     @staticmethod
     def _style_lab3_ax(ax):
@@ -1324,7 +1358,7 @@ class EnvironmentVisualizer:
         cohesiveness_hist: np.ndarray,
         force_hist: np.ndarray,
         pos_err_hist: np.ndarray = None,
-        gif_path: str = 'lab3_reports/lab3_formation_replay.gif',
+        gif_path: str = 'results/lab3_formation_replay.gif',
         stride: int = 5,
         fps: float = 10.0,
         dpi: int = 100,
@@ -1398,7 +1432,7 @@ class EnvironmentVisualizer:
         min_dist_hist: np.ndarray,
         pos_err_hist: np.ndarray = None,
         shape_err_hist: np.ndarray = None,
-        save_path: str = 'lab3_reports/lab3_performance_report.png',
+        save_path: str = 'results/lab3_performance_report.png',
         show_plot: bool = False,
     ) -> str:
         """
@@ -1555,7 +1589,7 @@ class EnvironmentVisualizer:
     @staticmethod
     def plot_lab3_topology_comparison(
         runs: list,
-        save_path: str = 'lab3_reports/lab3_topology_comparison.png',
+        save_path: str = 'results/lab3_topology_comparison.png',
         show_plot: bool = False,
     ) -> str:
         """
@@ -1657,7 +1691,7 @@ class EnvironmentVisualizer:
     def plot_lab3_sensitivity_analysis(
         runs: list,
         param_name: str,
-        save_path: str = 'lab3_reports/lab3_sensitivity_analysis.png',
+        save_path: str = 'results/lab3_sensitivity_analysis.png',
         stability_bound: float = None,
         show_plot: bool = False,
     ) -> str:
@@ -1809,6 +1843,1084 @@ class EnvironmentVisualizer:
         plt.close(fig)
         return save_path
 
+
+    # ==========================================================================
+    # LAB 4 DEDICATED VISUALISATION METHODS (Swarm Aggregation & Obstacle Avoidance)
+    # ==========================================================================
+    @staticmethod
+    def _eval_lab4_cue_grid(env_size_x: float, env_size_y: float, cue_field: dict, n_grid: int = 110):
+        """Precompute the Lecture 7 bimodal Gaussian cue field grid (XX, YY, ZZ)."""
+        if not cue_field or not cue_field.get('enabled', False):
+            return None
+        xs = np.linspace(0.0, env_size_x, n_grid)
+        ys = np.linspace(0.0, env_size_y, n_grid)
+        xx, yy = np.meshgrid(xs, ys)
+        pts = np.column_stack((xx.ravel(), yy.ravel()))
+
+        g = cue_field['global_peak']
+        l = cue_field['local_peak']
+        cg = np.asarray(g['center'], dtype=float)
+        cl = np.asarray(l['center'], dtype=float)
+        dg2 = np.sum((pts - cg) ** 2, axis=1)
+        dl2 = np.sum((pts - cl) ** 2, axis=1)
+        zz = (
+            float(g['intensity']) * np.exp(-dg2 / (2.0 * float(g['sigma']) ** 2))
+            + float(l['intensity']) * np.exp(-dl2 / (2.0 * float(l['sigma']) ** 2))
+        )
+        zz = np.clip(zz, 0.0, 1.0).reshape(xx.shape)
+        return xx, yy, zz
+
+    def configure_lab4_aggregation(
+        self,
+        scenario: str = 'obstacle_aggregation',
+        algorithm_name: str = 'potential_field',
+        wall_type: str = 'none',
+        has_obstacle: bool = False,
+        obstacle_pos: list = None,
+        obstacle_radius: float = 0.0,
+        obstacle_shape: str = 'none',
+        cue_field: dict = None,
+        max_time: float = 120.0,
+        control_params: dict = None,
+        enable_live: bool = True,
+    ):
+        """Configure the visualizer for Lab 4 Swarm Aggregation & Obstacle Avoidance."""
+        self._close_live_animation()
+        self.lab2_mode = False
+        self.lab3_mode = False
+        self.lab4_mode = True
+        self.enable_live = bool(enable_live and self.has_display)
+
+        cue_cfg = dict(cue_field) if cue_field else {'enabled': False}
+        cue_grid = self._eval_lab4_cue_grid(self.env_size_x, self.env_size_y, cue_cfg)
+
+        obs_xy = (
+            [float(obstacle_pos[0]), float(obstacle_pos[1])]
+            if (obstacle_pos is not None and len(obstacle_pos) == 2)
+            else [self.env_size_x / 2.0, self.env_size_y / 2.0]
+        )
+
+        self.lab4_cfg = {
+            'scenario': str(scenario),
+            'algorithm_name': str(algorithm_name),
+            'wall_type': str(wall_type),
+            'has_obstacle': bool(has_obstacle and float(obstacle_radius) > 0.0),
+            'obstacle_pos': obs_xy,
+            'obstacle_radius': float(obstacle_radius),
+            'obstacle_shape': str(obstacle_shape),
+            'cue_field': cue_cfg,
+            'cue_grid': cue_grid,
+            'max_time': float(max_time),
+            'control_params': dict(control_params) if control_params else {},
+        }
+
+        if self.enable_live:
+            plt.ion()
+            win_title = 'Lab 4 Live Swarm Aggregation Animation'
+            if plt.fignum_exists(win_title):
+                plt.close(win_title)
+            self.fig_anim = plt.figure(num=win_title, figsize=(11.8, 5.8), dpi=96)
+            self.fig_anim.clf()
+            self.fig_anim.patch.set_facecolor('white')
+            self.ax_anim = self.fig_anim.add_axes([0.058, 0.120, 0.435, 0.745])
+            self.ax_lab4_metrics_top = self.fig_anim.add_axes([0.568, 0.535, 0.405, 0.330])
+            self.ax_lab4_metrics_bot = self.fig_anim.add_axes([0.568, 0.120, 0.405, 0.320])
+
+    def _draw_lab4_arena_frame(
+        self,
+        ax,
+        current_states: np.ndarray,
+        state_history: np.ndarray,
+        fsm_states: np.ndarray = None,
+        trail_len: int = 60,
+        show_agent_ids: bool = True,
+        title_text: str = '',
+    ):
+        """Render a single Lab 4 aggregation frame (cue field, walls, obstacle, trails, agents)."""
+        cfg = self.lab4_cfg
+        ax.cla()
+        ax.set_facecolor('#F8FAFC')
+        ax.set_xlim(0.0, self.env_size_x)
+        ax.set_ylim(0.0, self.env_size_y)
+        ax.set_aspect('equal')
+        step_tick = 3.0 if self.env_size_x >= 15.0 else 2.0
+        ax.set_xticks(np.arange(0.0, self.env_size_x + 0.1, step_tick))
+        ax.set_yticks(np.arange(0.0, self.env_size_y + 0.1, step_tick))
+        ax.grid(True, linestyle=':', color=DARK_GRAY, alpha=0.35, linewidth=0.75, zorder=0)
+
+        # 1. Optional Lecture 7 bimodal scalar cue field
+        cue_cfg = cfg.get('cue_field', {})
+        cue_grid = cfg.get('cue_grid')
+        if cue_cfg.get('enabled', False) and cue_grid is not None:
+            xx, yy, zz = cue_grid
+            levels = np.linspace(0.05, 1.0, 13)
+            ax.contourf(xx, yy, zz, levels=levels, cmap='YlOrBr', alpha=0.52, zorder=1)
+
+            g = cue_cfg['global_peak']
+            l = cue_cfg['local_peak']
+            ax.add_patch(patches.Circle(
+                tuple(g['center']), float(g['zone_radius']),
+                fill=False, edgecolor='#047857', linestyle='--', linewidth=1.8,
+                label=f"Global Peak ($I_G={g['intensity']:.2f}$)", zorder=2,
+            ))
+            ax.add_patch(patches.Circle(
+                tuple(l['center']), float(l['zone_radius']),
+                fill=False, edgecolor='#92400E', linestyle=':', linewidth=1.8,
+                label=f"Local Peak ($I_L={l['intensity']:.2f}$)", zorder=2,
+            ))
+
+        # 2. Internal walls (matching sim_lab4_init.py)
+        wall_type = cfg.get('wall_type', 'none')
+        env_s = self.env_size_x
+        map_c = env_s / 2.0
+        wall_w = 0.03 * env_s
+        if wall_type == 'vertical':
+            ax.add_patch(patches.Rectangle(
+                (map_c - wall_w / 2.0, 0.0), wall_w, map_c,
+                facecolor='#475569', edgecolor=DARK_BLACK, linewidth=1.1, alpha=0.82,
+                label='Internal Wall', zorder=3,
+            ))
+        elif wall_type == 's_curve':
+            w_t = wall_w * 1.5
+            ax.add_patch(patches.Rectangle(
+                (env_s * 0.4 - w_t / 2.0, 0.0), w_t, env_s * 0.4,
+                facecolor='#475569', edgecolor=DARK_BLACK, linewidth=1.0, alpha=0.82,
+                label='S-Curve Wall', zorder=3,
+            ))
+            ax.add_patch(patches.Rectangle(
+                (env_s * 0.4 - w_t / 2.0, env_s * 0.4 - w_t / 2.0), env_s * 0.2 + w_t, w_t,
+                facecolor='#475569', edgecolor=DARK_BLACK, linewidth=1.0, alpha=0.82, zorder=3,
+            ))
+            ax.add_patch(patches.Rectangle(
+                (env_s * 0.6 - w_t / 2.0, env_s * 0.6), w_t, env_s * 0.4,
+                facecolor='#475569', edgecolor=DARK_BLACK, linewidth=1.0, alpha=0.82, zorder=3,
+            ))
+            ax.add_patch(patches.Rectangle(
+                (env_s * 0.4 - w_t / 2.0, env_s * 0.6 - w_t / 2.0), env_s * 0.2 + w_t, w_t,
+                facecolor='#475569', edgecolor=DARK_BLACK, linewidth=1.0, alpha=0.82, zorder=3,
+            ))
+
+        # 3. Geometric obstacle + optional Khatib APF influence boundary
+        if cfg.get('has_obstacle', False):
+            ox, oy = cfg['obstacle_pos']
+            orad = float(cfg['obstacle_radius'])
+            oshape = cfg.get('obstacle_shape', 'circular')
+            if oshape == 'circular':
+                ax.add_patch(patches.Circle(
+                    (ox, oy), orad, facecolor='#DC2626', edgecolor='#7F1D1D',
+                    linewidth=1.3, alpha=0.62, label='Obstacle', zorder=4,
+                ))
+            elif oshape == 'square':
+                ax.add_patch(patches.Rectangle(
+                    (ox - orad, oy - orad), orad * 2.0, orad * 2.0,
+                    facecolor='#DC2626', edgecolor='#7F1D1D',
+                    linewidth=1.3, alpha=0.62, label='Obstacle', zorder=4,
+                ))
+            elif oshape == 'triangle':
+                ax.add_patch(patches.Polygon(
+                    [[ox - orad, oy - orad], [ox + orad, oy - orad], [ox, oy + orad]],
+                    facecolor='#DC2626', edgecolor='#7F1D1D',
+                    linewidth=1.3, alpha=0.62, label='Obstacle', zorder=4,
+                ))
+            if cfg.get('algorithm_name') == 'potential_field':
+                margin = float(cfg.get('control_params', {}).get('safe_margin', 1.5))
+                ax.add_patch(patches.Circle(
+                    (ox, oy), orad + margin, fill=False, edgecolor='#DC2626',
+                    linestyle=':', linewidth=1.1, alpha=0.60, zorder=3,
+                ))
+
+        # 4. Recent trajectory trails
+        pos = np.asarray(current_states[:, :2], dtype=float)
+        n = len(pos)
+        hist = np.asarray(state_history, dtype=float)
+        if hist.ndim == 3 and len(hist) > 1:
+            tail = hist[-trail_len:] if trail_len is not None else hist
+            for i in range(n):
+                ax.plot(
+                    tail[:, i, 0], tail[:, i, 1],
+                    color=self.agent_colors[i % len(self.agent_colors)],
+                    linewidth=1.20, alpha=0.45, zorder=4,
+                )
+
+        # 5. Agent markers (FSM-coloured for BEECLUST; distinct palette for APF)
+        algo = cfg.get('algorithm_name', 'potential_field')
+        use_fsm = (algo != 'potential_field' and fsm_states is not None and len(fsm_states) == n)
+        has_headings = (current_states.shape[1] >= 3)
+
+        if use_fsm:
+            fsm_arr = np.asarray(fsm_states, dtype=int)
+            drawn_states = set()
+            for i in range(n):
+                st_code = int(fsm_arr[i])
+                st_lbl, st_col = LAB4_FSM_META.get(st_code, ('Active', DARK_BLUE))
+                lbl = st_lbl if st_code not in drawn_states else ''
+                drawn_states.add(st_code)
+                is_wait = (st_code == 2)
+                ax.scatter(
+                    pos[i, 0], pos[i, 1],
+                    s=88 if is_wait else 62,
+                    marker='o', facecolor=st_col,
+                    edgecolor='#FEF08A' if is_wait else DARK_BLACK,
+                    linewidths=1.5 if is_wait else 0.9,
+                    label=lbl, zorder=6 if is_wait else 5,
+                )
+        else:
+            ax.scatter(
+                pos[:, 0], pos[:, 1],
+                s=68, marker='o', c=DARK_BLUE,
+                edgecolor=DARK_BLACK, linewidths=0.9,
+                label='Agents (APF)', zorder=5,
+            )
+
+        if has_headings:
+            th = np.asarray(current_states[:, 2], dtype=float)
+            tick_len = 0.65
+            for i in range(n):
+                ax.plot(
+                    [pos[i, 0], pos[i, 0] + tick_len * np.cos(th[i])],
+                    [pos[i, 1], pos[i, 1] + tick_len * np.sin(th[i])],
+                    color=DARK_BLACK, linewidth=1.2, alpha=0.80, zorder=6,
+                )
+
+        if show_agent_ids and n <= 20:
+            for i in range(n):
+                ax.text(pos[i, 0] + 0.24, pos[i, 1] + 0.22, f'{i}',
+                        fontsize=7.6, fontweight='bold', color=DARK_BLACK, zorder=7)
+
+        # 6. Live swarm centroid
+        centroid = np.mean(pos, axis=0)
+        ax.scatter(
+            [centroid[0]], [centroid[1]],
+            marker='D', s=64, facecolor='#FEF08A', edgecolor=DARK_BLACK,
+            linewidths=1.4, zorder=7, label='Swarm Centroid',
+        )
+
+        ax.set_title(title_text, fontsize=10.4, fontweight='bold', color=DARK_NAVY, pad=6)
+        ax.set_xlabel('x (m)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        ax.set_ylabel('y (m)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        ax.tick_params(labelsize=9.2, colors=DARK_BLACK)
+        for lbl in ax.get_xticklabels() + ax.get_yticklabels():
+            lbl.set_fontweight('bold')
+        for sp in ax.spines.values():
+            sp.set_edgecolor(DARK_BLACK)
+            sp.set_linewidth(1.5)
+        ax.legend(loc='lower left', fontsize=7.2, frameon=True, facecolor='white', framealpha=0.92,
+                  edgecolor=DARK_NAVY, ncol=2, columnspacing=0.65, handletextpad=0.35, borderpad=0.3)
+
+    def _render_lab4_dashboard_axes(
+        self,
+        ax_arena,
+        ax_top,
+        ax_bot,
+        t_hist: np.ndarray,
+        state_history: np.ndarray,
+        dispersion_hist: np.ndarray,
+        mean_dist_hist: np.ndarray,
+        fsm_state_hist: np.ndarray = None,
+        global_frac_hist: np.ndarray = None,
+        local_frac_hist: np.ndarray = None,
+        selectivity_hist: np.ndarray = None,
+        cluster_count_hist: np.ndarray = None,
+        stopped_frac_hist: np.ndarray = None,
+        status_text: str = 'RUNNING',
+    ):
+        """Render the 3-axis Lab 4 live/GIF dashboard (Arena + 2 stacked metric panels)."""
+        cfg = self.lab4_cfg
+        t_now = float(t_hist[-1]) if len(t_hist) > 0 else 0.0
+        t_max = max(float(cfg.get('max_time', 120.0)), t_now, 1.0)
+        algo = cfg.get('algorithm_name', 'potential_field')
+        cue_on = bool(cfg.get('cue_field', {}).get('enabled', False))
+
+        fsm_now = fsm_state_hist[-1] if (fsm_state_hist is not None and len(fsm_state_hist) > 0) else None
+        algo_short = LAB4_ALGO_STYLES.get(algo, (DARK_BLUE, '-', 'o', algo))[3]
+        extra_hdr = ''
+        if cue_on and global_frac_hist is not None and len(global_frac_hist) > 0:
+            g_pct = 100.0 * float(global_frac_hist[-1])
+            l_pct = 100.0 * float(local_frac_hist[-1]) if local_frac_hist is not None else 0.0
+            extra_hdr = f"  |  Global: {g_pct:.0f}%  Local: {l_pct:.0f}%"
+        elif stopped_frac_hist is not None and len(stopped_frac_hist) > 0:
+            extra_hdr = f"  |  Stopped: {100.0 * float(stopped_frac_hist[-1]):.0f}%"
+
+        title_arena = (
+            f"Lab 4: {algo_short}\n"
+            f"t = {t_now:5.1f} / {t_max:.0f} s  |  {status_text}{extra_hdr}"
+        )
+        self._draw_lab4_arena_frame(
+            ax=ax_arena,
+            current_states=state_history[-1],
+            state_history=state_history,
+            fsm_states=fsm_now,
+            trail_len=55,
+            show_agent_ids=True,
+            title_text=title_arena,
+        )
+
+        # Top-right panel
+        ax_top.cla()
+        if cue_on and global_frac_hist is not None and len(global_frac_hist) == len(t_hist):
+            g_pct_arr = 100.0 * np.asarray(global_frac_hist, dtype=float)
+            l_pct_arr = 100.0 * np.asarray(local_frac_hist, dtype=float) if local_frac_hist is not None else np.zeros_like(g_pct_arr)
+            open_arr = np.clip(100.0 - g_pct_arr - l_pct_arr, 0.0, 100.0)
+            ax_top.plot(t_hist, g_pct_arr, color=DARK_GREEN, linewidth=2.3, label=r'Global Peak $A_{\mathrm{global}}$')
+            ax_top.plot(t_hist, l_pct_arr, color=DARK_BROWN, linestyle='--', linewidth=2.0, label=r'Local Peak $A_{\mathrm{local}}$')
+            ax_top.plot(t_hist, open_arr, color=DARK_GRAY, linestyle=':', linewidth=1.6, label='Open Arena')
+            ax_top.axhline(50.0, color=DARK_RED, linestyle='-.', linewidth=1.2)
+            ax_top.set_ylim(-2.0, 105.0)
+            ax_top.set_ylabel('Swarm (%)', fontsize=9.8, fontweight='bold', color=DARK_BLACK)
+            ax_top.set_title(
+                rf"Zone Distribution: $A_{{\mathrm{{global}}}}={g_pct_arr[-1]:.0f}\%$  |  $A_{{\mathrm{{local}}}}={l_pct_arr[-1]:.0f}\%$",
+                fontsize=10.2, fontweight='bold', color=DARK_BLACK, pad=5,
+            )
+        else:
+            ax_top.plot(t_hist, dispersion_hist, color=DARK_BLUE, linewidth=2.3, label='Dispersion $D(t)$ (m)')
+            ax_top.plot(t_hist, mean_dist_hist, color=DARK_PURPLE, linestyle='--', linewidth=2.0, label='Mean Pairwise Dist (m)')
+            y_hi = max(2.0, float(np.max(mean_dist_hist)) * 1.15 if len(mean_dist_hist) else 8.0)
+            ax_top.set_ylim(0.0, y_hi)
+            ax_top.set_ylabel('Distance (m)', fontsize=9.8, fontweight='bold', color=DARK_BLACK)
+            cur_d = float(dispersion_hist[-1]) if len(dispersion_hist) else 0.0
+            cur_m = float(mean_dist_hist[-1]) if len(mean_dist_hist) else 0.0
+            ax_top.set_title(f"Cohesion: D(t) = {cur_d:.2f} m  |  Mean Dist = {cur_m:.2f} m",
+                             fontsize=10.2, fontweight='bold', color=DARK_BLACK, pad=5)
+
+        ax_top.set_xlim(0.0, t_max)
+        self._style_lab3_ax(ax_top)
+        ax_top.legend(loc='upper right', fontsize=8.4, frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+
+        # Bottom-right panel
+        ax_bot.cla()
+        if cue_on and selectivity_hist is not None and len(selectivity_hist) == len(t_hist):
+            sel_pct = 100.0 * np.asarray(selectivity_hist, dtype=float)
+            ax_bot.plot(t_hist, sel_pct, color=DARK_BLUE, linewidth=2.2, label=r'Selectivity $S(t)$ (%)')
+            ax_bot.axhline(0.0, color=DARK_GRAY, linestyle=':', linewidth=1.2)
+            ax_bot.set_ylim(-40.0, 105.0)
+            ax_bot.set_ylabel('Selectivity (%)', fontsize=9.8, fontweight='bold', color=DARK_BLACK)
+            ax_bot.set_title(
+                rf"Target Selectivity $S={sel_pct[-1]:+.0f}\%$  |  Dispersion $D={float(dispersion_hist[-1]):.2f}$ m",
+                fontsize=10.2, fontweight='bold', color=DARK_BLACK, pad=5,
+            )
+        else:
+            if stopped_frac_hist is not None and len(stopped_frac_hist) == len(t_hist):
+                st_pct = 100.0 * np.asarray(stopped_frac_hist, dtype=float)
+                ax_bot.plot(t_hist, st_pct, color=DARK_GREEN, linewidth=2.2, label='Stopped / Clustered (%)')
+            if cluster_count_hist is not None and len(cluster_count_hist) == len(t_hist):
+                cc_arr = np.asarray(cluster_count_hist, dtype=float)
+                ax_bot.plot(t_hist, cc_arr * (100.0 / max(1, self.num_agents)), color=DARK_BROWN,
+                            linestyle='--', linewidth=1.9, label='Clusters (% of N)')
+            ax_bot.set_ylim(-2.0, 105.0)
+            ax_bot.set_ylabel('Swarm (%)', fontsize=9.8, fontweight='bold', color=DARK_BLACK)
+            c_now = int(cluster_count_hist[-1]) if (cluster_count_hist is not None and len(cluster_count_hist)) else 0
+            s_now = 100.0 * float(stopped_frac_hist[-1]) if (stopped_frac_hist is not None and len(stopped_frac_hist)) else 0.0
+            ax_bot.set_title(f"Clustering: Stopped = {s_now:.0f}%  |  Active Clusters = {c_now}",
+                             fontsize=10.2, fontweight='bold', color=DARK_BLACK, pad=5)
+
+        ax_bot.set_xlim(0.0, t_max)
+        ax_bot.set_xlabel('Time t (s)', fontsize=9.8, fontweight='bold', color=DARK_BLACK)
+        self._style_lab3_ax(ax_bot)
+        ax_bot.legend(loc='upper right', fontsize=8.4, frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+
+    def update_lab4_animation_step(
+        self,
+        t_hist,
+        state_history,
+        dispersion_hist,
+        mean_dist_hist,
+        fsm_state_hist=None,
+        global_frac_hist=None,
+        local_frac_hist=None,
+        selectivity_hist=None,
+        cluster_count_hist=None,
+        stopped_frac_hist=None,
+        status_text: str = 'RUNNING',
+    ):
+        """Update the live Lab 4 2-panel aggregation dashboard during simulation."""
+        if not self.enable_live or self.fig_anim is None or self.ax_lab4_metrics_top is None:
+            return
+        if not plt.fignum_exists(self.fig_anim.number):
+            self.fig_anim = None
+            self.ax_anim = None
+            self.ax_lab4_metrics_top = None
+            self.ax_lab4_metrics_bot = None
+            return
+
+        self._render_lab4_dashboard_axes(
+            ax_arena=self.ax_anim,
+            ax_top=self.ax_lab4_metrics_top,
+            ax_bot=self.ax_lab4_metrics_bot,
+            t_hist=np.asarray(t_hist, dtype=float),
+            state_history=np.asarray(state_history, dtype=float),
+            dispersion_hist=np.asarray(dispersion_hist, dtype=float),
+            mean_dist_hist=np.asarray(mean_dist_hist, dtype=float),
+            fsm_state_hist=np.asarray(fsm_state_hist, dtype=int) if fsm_state_hist is not None else None,
+            global_frac_hist=np.asarray(global_frac_hist, dtype=float) if global_frac_hist is not None else None,
+            local_frac_hist=np.asarray(local_frac_hist, dtype=float) if local_frac_hist is not None else None,
+            selectivity_hist=np.asarray(selectivity_hist, dtype=float) if selectivity_hist is not None else None,
+            cluster_count_hist=np.asarray(cluster_count_hist, dtype=float) if cluster_count_hist is not None else None,
+            stopped_frac_hist=np.asarray(stopped_frac_hist, dtype=float) if stopped_frac_hist is not None else None,
+            status_text=status_text,
+        )
+        self.fig_anim.canvas.draw()
+        self.fig_anim.canvas.flush_events()
+        plt.pause(0.004)
+
+    def export_lab4_gif(
+        self,
+        t_data: np.ndarray,
+        state_history: np.ndarray,
+        dispersion_hist: np.ndarray,
+        mean_dist_hist: np.ndarray,
+        fsm_state_hist: np.ndarray = None,
+        global_frac_hist: np.ndarray = None,
+        local_frac_hist: np.ndarray = None,
+        selectivity_hist: np.ndarray = None,
+        cluster_count_hist: np.ndarray = None,
+        stopped_frac_hist: np.ndarray = None,
+        gif_path: str = 'results/lab4_aggregation_replay.gif',
+        stride: int = 6,
+        fps: float = 10.0,
+        dpi: int = 100,
+    ) -> str:
+        """Render an offline animated GIF of a Lab 4 Swarm Aggregation run."""
+        if not _HAS_PIL:
+            raise ImportError("Pillow (PIL) is required to export GIFs. Install with `pip3 install pillow`.")
+
+        t_arr = np.asarray(t_data, dtype=float)
+        hist = np.asarray(state_history, dtype=float)
+        disp = np.asarray(dispersion_hist, dtype=float)
+        mdist = np.asarray(mean_dist_hist, dtype=float)
+
+        def _opt_arr(x, dtype=float):
+            if x is None or len(x) != len(t_arr):
+                return None
+            return np.asarray(x, dtype=dtype)
+
+        fsm_arr = _opt_arr(fsm_state_hist, int)
+        gf_arr = _opt_arr(global_frac_hist, float)
+        lf_arr = _opt_arr(local_frac_hist, float)
+        sel_arr = _opt_arr(selectivity_hist, float)
+        cc_arr = _opt_arr(cluster_count_hist, float)
+        sf_arr = _opt_arr(stopped_frac_hist, float)
+
+        total_frames = len(hist)
+        sample_ks = sorted(set(list(range(0, total_frames, max(1, int(stride)))) + [total_frames - 1]))
+
+        fig = plt.figure(figsize=(11.8, 5.8), dpi=dpi)
+        fig.patch.set_facecolor('white')
+        ax_arena = fig.add_axes([0.058, 0.120, 0.435, 0.745])
+        ax_top   = fig.add_axes([0.568, 0.535, 0.405, 0.330])
+        ax_bot   = fig.add_axes([0.568, 0.120, 0.405, 0.320])
+
+        frames = []
+        durations = []
+        frame_ms = int(round(1000.0 / max(1.0, float(fps))))
+
+        for k in sample_ks:
+            status = 'COMPLETE' if k == total_frames - 1 else 'RUNNING'
+            self._render_lab4_dashboard_axes(
+                ax_arena=ax_arena,
+                ax_top=ax_top,
+                ax_bot=ax_bot,
+                t_hist=t_arr[:k + 1],
+                state_history=hist[:k + 1],
+                dispersion_hist=disp[:k + 1],
+                mean_dist_hist=mdist[:k + 1],
+                fsm_state_hist=fsm_arr[:k + 1] if fsm_arr is not None else None,
+                global_frac_hist=gf_arr[:k + 1] if gf_arr is not None else None,
+                local_frac_hist=lf_arr[:k + 1] if lf_arr is not None else None,
+                selectivity_hist=sel_arr[:k + 1] if sel_arr is not None else None,
+                cluster_count_hist=cc_arr[:k + 1] if cc_arr is not None else None,
+                stopped_frac_hist=sf_arr[:k + 1] if sf_arr is not None else None,
+                status_text=status,
+            )
+            fig.canvas.draw()
+            buf = np.asarray(fig.canvas.buffer_rgba())
+            im = Image.fromarray(buf[:, :, :3].copy()).convert('P', palette=Image.ADAPTIVE, colors=128)
+            frames.append(im)
+            durations.append(900 if k == 0 else (1800 if k == total_frames - 1 else frame_ms))
+
+        plt.close(fig)
+        os.makedirs(os.path.dirname(gif_path) or '.', exist_ok=True)
+        frames[0].save(
+            gif_path,
+            save_all=True,
+            append_images=frames[1:],
+            duration=durations,
+            loop=0,
+            optimize=True,
+        )
+        return gif_path
+
+    def plot_lab4_aggregation_metrics(
+        self,
+        t_data: np.ndarray,
+        state_history: np.ndarray,
+        dispersion_hist: np.ndarray,
+        mean_dist_hist: np.ndarray,
+        min_dist_hist: np.ndarray,
+        cluster_count_hist: np.ndarray = None,
+        largest_cluster_hist: np.ndarray = None,
+        stopped_frac_hist: np.ndarray = None,
+        fsm_state_hist: np.ndarray = None,
+        speed_hist: np.ndarray = None,
+        obs_clearance_hist: np.ndarray = None,
+        global_frac_hist: np.ndarray = None,
+        local_frac_hist: np.ndarray = None,
+        selectivity_hist: np.ndarray = None,
+        t50_sec: float = None,
+        save_path: str = 'results/lab4_performance_report.png',
+        show_plot: bool = False,
+    ) -> str:
+        """Generate the dedicated Lab 4 2x3 Performance Analysis Report."""
+        self._close_live_animation()
+        plt.ioff()
+
+        cfg = self.lab4_cfg
+        scenario = cfg.get('scenario', 'obstacle_aggregation')
+        algo = cfg.get('algorithm_name', 'potential_field')
+        wall_type = cfg.get('wall_type', 'none')
+        cue_on = bool(cfg.get('cue_field', {}).get('enabled', False))
+        cparams = cfg.get('control_params', {})
+
+        t_arr = np.asarray(t_data, dtype=float)
+        hist = np.asarray(state_history, dtype=float)
+        disp = np.asarray(dispersion_hist, dtype=float)
+        mdist = np.asarray(mean_dist_hist, dtype=float)
+        dmin = np.asarray(min_dist_hist, dtype=float)
+        t_end = max(float(t_arr[-1]), 1.0) if len(t_arr) else 1.0
+
+        algo_label = LAB4_ALGO_STYLES.get(algo, (DARK_BLUE, '-', 'o', algo))[3]
+        param_str = ", ".join(f"{k}={v}" for k, v in cparams.items() if isinstance(v, (int, float, str)))
+
+        fig, axs = plt.subplots(2, 3, figsize=(14.4, 8.3), dpi=100)
+        fig.patch.set_facecolor('white')
+        obs_tag = f"{cfg.get('obstacle_shape', 'none')}" if cfg.get('has_obstacle', False) else "none"
+        fig.suptitle(
+            f"Lab 4 Aggregation Report — {algo_label}  |  "
+            f"Scenario: {scenario.replace('_', ' ').title()}  |  "
+            f"N={self.num_agents}, Wall={wall_type}, Obs={obs_tag}"
+            + (f"\nParameters: {param_str}" if param_str else ""),
+            fontsize=12.4, fontweight='bold', color=DARK_BLACK, y=0.975,
+        )
+
+        # (a) 2-D Arena, Trajectories & Final Cluster(s)
+        fsm_end = np.asarray(fsm_state_hist[-1], dtype=int) if (fsm_state_hist is not None and len(fsm_state_hist) > 0) else None
+        self._draw_lab4_arena_frame(
+            ax=axs[0, 0],
+            current_states=hist[-1],
+            state_history=hist,
+            fsm_states=fsm_end,
+            trail_len=None,
+            show_agent_ids=False,
+            title_text='(a) 2-D Trajectories & Final Cluster(s)',
+        )
+
+        # (b) Spatial Cohesion: Dispersion D(t) & Mean Pairwise Distance
+        ax = axs[0, 1]
+        ax.plot(t_arr, disp, color=DARK_BLUE, linewidth=2.4, label=r'Spatial Dispersion $D(t)$ (m)')
+        ax.plot(t_arr, mdist, color=DARK_PURPLE, linestyle='--', linewidth=2.1, label='Mean Pairwise Dist (m)')
+        ax.set_xlim(0.0, t_end)
+        ax.set_ylim(0.0, max(1.5, float(np.max(mdist)) * 1.15))
+        reduction_pct = 100.0 * (1.0 - float(disp[-1]) / max(float(disp[0]), 1e-6)) if len(disp) > 1 else 0.0
+        ax.set_title(rf'(b) Swarm Cohesion ($D$: {disp[0]:.2f} $\rightarrow$ {disp[-1]:.2f} m, {reduction_pct:+.0f}%)',
+                     fontsize=10.8, fontweight='bold', color=DARK_BLACK, pad=6)
+        ax.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        ax.set_ylabel('Distance (m)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        self._style_lab3_ax(ax)
+        ax.legend(loc='upper right', fontsize=8.8, frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+
+        # (c) Zone Distribution [cue] OR Cluster Convergence [obstacle]
+        ax = axs[0, 2]
+        has_cue_series = (
+            cue_on
+            and global_frac_hist is not None
+            and len(global_frac_hist) == len(t_arr)
+        )
+        if has_cue_series:
+            g_pct = 100.0 * np.asarray(global_frac_hist, dtype=float)
+            l_pct = 100.0 * np.asarray(local_frac_hist, dtype=float) if local_frac_hist is not None else np.zeros_like(g_pct)
+            o_pct = np.clip(100.0 - g_pct - l_pct, 0.0, 100.0)
+            ax.plot(t_arr, g_pct, color=DARK_GREEN, linewidth=2.4, label=r'Global Peak $A_{\mathrm{global}}(t)$')
+            ax.plot(t_arr, l_pct, color=DARK_BROWN, linestyle='--', linewidth=2.1, label=r'Local Peak $A_{\mathrm{local}}(t)$')
+            ax.plot(t_arr, o_pct, color=DARK_GRAY, linestyle=':', linewidth=1.8, label='Open Arena (exploring)')
+            ax.axhline(50.0, color=DARK_RED, linestyle='-.', linewidth=1.3)
+            if t50_sec is not None and np.isfinite(t50_sec):
+                ax.scatter([float(t50_sec)], [50.0], s=85, facecolor=DARK_RED, edgecolor=DARK_BLACK, zorder=6)
+                ax.annotate(
+                    rf'$T_{{50}}={float(t50_sec):.1f}$ s',
+                    xy=(float(t50_sec), 50.0),
+                    xytext=(min(t_end * 0.65, float(t50_sec) + t_end * 0.08), 32.0),
+                    arrowprops=dict(arrowstyle='->', color=DARK_RED, lw=1.4),
+                    fontsize=9.2, fontweight='bold', color=DARK_RED,
+                    bbox=dict(boxstyle='round,pad=0.18', facecolor='white', edgecolor=DARK_RED, lw=1.1),
+                )
+            ax.set_xlim(0.0, t_end)
+            ax.set_ylim(-2.0, 105.0)
+            ax.set_title(rf'(c) Zone Distribution (Final $A_G={g_pct[-1]:.0f}\%,\; A_L={l_pct[-1]:.0f}\%$)',
+                         fontsize=10.8, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax.set_ylabel('Swarm Fraction (%)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            self._style_lab3_ax(ax)
+            ax.legend(loc='center right', fontsize=8.4, frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+        else:
+            lc_pct = (
+                100.0 * np.asarray(largest_cluster_hist, dtype=float)
+                if (largest_cluster_hist is not None and len(largest_cluster_hist) == len(t_arr))
+                else np.zeros(len(t_arr), dtype=float)
+            )
+            l1 = ax.plot(t_arr, lc_pct, color=DARK_GREEN, linewidth=2.4, label='Largest Cluster (%)')
+            ax.set_xlim(0.0, t_end)
+            ax.set_ylim(-2.0, 105.0)
+            ax.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax.set_ylabel('Largest Cluster (%)', fontsize=10.0, fontweight='bold', color=DARK_GREEN)
+            self._style_lab3_ax(ax)
+
+            lines_c = list(l1)
+            c_final = 0
+            if cluster_count_hist is not None and len(cluster_count_hist) == len(t_arr):
+                cc = np.asarray(cluster_count_hist, dtype=float)
+                c_final = int(cc[-1])
+                ax_r = ax.twinx()
+                l2 = ax_r.plot(t_arr, cc, color=DARK_BROWN, linestyle='--', linewidth=2.0, label='Active Clusters')
+                ax_r.set_ylim(0.0, max(3.0, float(np.max(cc)) + 1.5))
+                ax_r.set_ylabel('Cluster Count', fontsize=9.8, fontweight='bold', color=DARK_BROWN)
+                ax_r.tick_params(labelsize=9.2, colors=DARK_BROWN)
+                for lbl in ax_r.get_yticklabels():
+                    lbl.set_fontweight('bold')
+                lines_c += l2
+
+            ax.set_title(f'(c) Cluster Convergence (Largest={lc_pct[-1]:.0f}%, Clusters={c_final})',
+                         fontsize=10.8, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax.legend(lines_c, [ln.get_label() for ln in lines_c], loc='center right', fontsize=8.5,
+                      frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+
+        # (d) Target Selectivity S(t) [cue] OR Speed & Stagnation / Stopped Fraction [obstacle]
+        ax = axs[1, 0]
+        if has_cue_series and selectivity_hist is not None and len(selectivity_hist) == len(t_arr):
+            sel_pct = 100.0 * np.asarray(selectivity_hist, dtype=float)
+            ax.plot(t_arr, sel_pct, color=DARK_BLUE, linewidth=2.4, label=r'Selectivity $S(t)=A_G - A_L$ (%)')
+            ax.axhline(0.0, color=DARK_GRAY, linestyle=':', linewidth=1.3)
+            ax.fill_between(t_arr, 0.0, sel_pct, where=(sel_pct >= 0.0), color='#047857', alpha=0.12)
+            ax.fill_between(t_arr, 0.0, sel_pct, where=(sel_pct < 0.0), color='#DC2626', alpha=0.12)
+            ax.set_xlim(0.0, t_end)
+            ax.set_ylim(min(-25.0, float(np.min(sel_pct)) - 10.0), 105.0)
+            ax.set_title(rf'(d) Target Selectivity (Final $S = {sel_pct[-1]:+.0f}\%$)',
+                         fontsize=10.8, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax.set_ylabel('Selectivity S(t) (%)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            self._style_lab3_ax(ax)
+            ax.legend(loc='lower right', fontsize=8.8, frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+        else:
+            if speed_hist is not None and len(speed_hist) == len(t_arr):
+                sp = np.asarray(speed_hist, dtype=float)
+                mean_sp = np.mean(sp, axis=1) if sp.ndim == 2 else sp
+            else:
+                dt_eff = max(float(t_arr[1] - t_arr[0]), 1e-3) if len(t_arr) > 1 else 0.1
+                step_disp = np.linalg.norm(np.diff(hist[:, :, :2], axis=0), axis=2) / dt_eff
+                mean_sp = np.concatenate(([step_disp[0].mean()], np.mean(step_disp, axis=1))) if len(step_disp) else np.zeros(len(t_arr))
+
+            l1 = ax.plot(t_arr, mean_sp, color=DARK_BLUE, linewidth=2.3, label='Mean Speed (m/s)')
+            ax.set_xlim(0.0, t_end)
+            ax.set_ylim(0.0, max(0.5, float(np.max(mean_sp)) * 1.20))
+            ax.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax.set_ylabel('Mean Speed (m/s)', fontsize=10.0, fontweight='bold', color=DARK_BLUE)
+            self._style_lab3_ax(ax)
+
+            lines_d = list(l1)
+            st_final = 0.0
+            if stopped_frac_hist is not None and len(stopped_frac_hist) == len(t_arr):
+                st_pct = 100.0 * np.asarray(stopped_frac_hist, dtype=float)
+                st_final = float(st_pct[-1])
+                ax_r = ax.twinx()
+                st_label = 'Stagnated / Trapped (%)' if algo == 'potential_field' else 'Stopped / Waiting (%)'
+                l2 = ax_r.plot(t_arr, st_pct, color=DARK_RED if algo == 'potential_field' else DARK_GREEN,
+                               linestyle='--', linewidth=2.0, label=st_label)
+                ax_r.set_ylim(-2.0, 105.0)
+                ax_r.set_ylabel('Fraction (%)', fontsize=9.8, fontweight='bold', color=DARK_GRAY)
+                ax_r.tick_params(labelsize=9.2, colors=DARK_GRAY)
+                for lbl in ax_r.get_yticklabels():
+                    lbl.set_fontweight('bold')
+                lines_d += l2
+
+            tag_d = 'Stagnated' if algo == 'potential_field' else 'Stopped'
+            ax.set_title(f'(d) Mobility & {tag_d} Fraction (Final={st_final:.0f}%)',
+                         fontsize=10.8, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax.legend(lines_d, [ln.get_label() for ln in lines_d], loc='upper right', fontsize=8.4,
+                      frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+
+        # (e) BEECLUST 4-State FSM Breakdown OR APF Individual Radii to Centroid
+        ax = axs[1, 1]
+        if algo != 'potential_field' and fsm_state_hist is not None and len(fsm_state_hist) == len(t_arr):
+            fsm_mat = np.asarray(fsm_state_hist, dtype=int)
+            n_ag = max(1, fsm_mat.shape[1]) if fsm_mat.ndim == 2 else 1
+            order_codes = [2, 0, 1, 3]
+            stack_series = [100.0 * np.sum(fsm_mat == code, axis=1) / n_ag for code in order_codes]
+            stack_labels = [LAB4_FSM_META[code][0] for code in order_codes]
+            stack_colors = [LAB4_FSM_META[code][1] for code in order_codes]
+            ax.stackplot(t_arr, *stack_series, labels=stack_labels, colors=stack_colors, alpha=0.80)
+            ax.set_xlim(0.0, t_end)
+            ax.set_ylim(0.0, 100.0)
+            wait_end = stack_series[0][-1] if len(stack_series[0]) else 0.0
+            ax.set_title(f'(e) BEECLUST FSM States (Final WAIT = {wait_end:.0f}%)',
+                         fontsize=10.8, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax.set_ylabel('Swarm State Share (%)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax.legend(loc='upper right', fontsize=8.2, frameon=True, facecolor='white', framealpha=0.92, edgecolor=DARK_NAVY)
+        else:
+            centroids = np.mean(hist[:, :, :2], axis=1, keepdims=True)
+            radii_mat = np.linalg.norm(hist[:, :, :2] - centroids, axis=2)
+            for i in range(self.num_agents):
+                ax.plot(t_arr, radii_mat[:, i], color=self.agent_colors[i % len(self.agent_colors)],
+                        linewidth=1.35, alpha=0.80)
+            ax.plot(t_arr, disp, color=DARK_BLACK, linewidth=2.2, linestyle='--', label='Mean $D(t)$')
+            ax.set_xlim(0.0, t_end)
+            ax.set_ylim(0.0, max(1.5, float(np.max(radii_mat)) * 1.12))
+            ax.set_title('(e) Agent Distances to Centroid (Traps & Outliers)',
+                         fontsize=10.8, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax.set_ylabel(r'$\Vert p_i(t) - \bar{p}(t)\Vert$ (m)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax.legend(loc='upper right', fontsize=8.6, frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+        ax.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        self._style_lab3_ax(ax)
+
+        # (f) Safety & Obstacle Clearance
+        ax = axs[1, 2]
+        ax.plot(t_arr, dmin, color=DARK_RED, linewidth=2.3, label='Min Inter-Agent Dist (m)')
+        y_safe_hi = max(1.5, float(np.max(dmin)) * 1.20)
+        if obs_clearance_hist is not None and len(obs_clearance_hist) == len(t_arr) and cfg.get('has_obstacle', False):
+            oc = np.asarray(obs_clearance_hist, dtype=float)
+            ax.plot(t_arr, oc, color=DARK_TEAL, linestyle='--', linewidth=2.1, label='Min Obstacle Clearance (m)')
+            y_safe_hi = max(y_safe_hi, float(np.max(oc)) * 1.15)
+        ax.axhline(0.35, color=DARK_BROWN, linestyle=':', linewidth=1.5, label='Collision Threshold (0.35 m)')
+        ax.set_xlim(0.0, t_end)
+        ax.set_ylim(0.0, y_safe_hi)
+        ax.set_title(f'(f) Collision Safety (Min Peer Sep = {float(np.min(dmin)):.2f} m)',
+                     fontsize=10.8, fontweight='bold', color=DARK_BLACK, pad=6)
+        ax.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        ax.set_ylabel('Clearance (m)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        self._style_lab3_ax(ax)
+        ax.legend(loc='upper right', fontsize=8.5, frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+
+        fig.subplots_adjust(left=0.055, right=0.975, bottom=0.085, top=0.875, wspace=0.28, hspace=0.36)
+        os.makedirs(os.path.dirname(save_path) or '.', exist_ok=True)
+        fig.savefig(save_path, dpi=240, facecolor='white')
+        if show_plot and self.has_display:
+            plt.show(block=True)
+        plt.close(fig)
+        return save_path
+
+    @staticmethod
+    def plot_lab4_algorithm_comparison(
+        runs: list,
+        save_path: str = 'results/lab4_algorithm_comparison.png',
+        show_plot: bool = False,
+    ) -> str:
+        """Multi-run algorithm comparison for Lab 4 (APF vs. Density-BEECLUST vs. Cue-BEECLUST)."""
+        if not runs:
+            raise ValueError("`runs` list cannot be empty.")
+
+        plt.ioff()
+        cue_mode = any(
+            bool(r.get('cue_enabled', False)) and r.get('global_frac_hist') is not None
+            for r in runs
+        )
+        t_max = max(float(r['t_data'][-1]) for r in runs if len(r['t_data']) > 0)
+
+        fig, axs = plt.subplots(1, 3, figsize=(13.8, 5.0), dpi=100)
+        fig.patch.set_facecolor('white')
+        fig.suptitle(
+            "Lab 4 Aggregation Algorithm Comparison — Identical Initial Arena Conditions",
+            fontsize=12.8, fontweight='bold', color=DARK_BLACK, y=0.960,
+        )
+
+        ax_disp, ax_mid, ax_bar = axs
+        bar_labels, bar_d_final, bar_m_final = [], [], []
+
+        for idx, r in enumerate(runs):
+            algo = str(r.get('algorithm_name', f'run_{idx}'))
+            col, ls, mk, nice = LAB4_ALGO_STYLES.get(
+                algo, (*LAB4_SWEEP_STYLES[idx % len(LAB4_SWEEP_STYLES)], algo.replace('_', ' ').title())
+            )
+            lbl = str(r.get('label', nice))
+            t = np.asarray(r['t_data'], dtype=float)
+            disp = np.asarray(r['dispersion_hist'], dtype=float)
+            mdist = np.asarray(r['mean_dist_hist'], dtype=float)
+            me = max(1, len(t) // 8)
+
+            ax_disp.plot(t, disp, color=col, linestyle=ls, linewidth=2.3, marker=mk,
+                         markevery=me, markersize=5.2, label=lbl)
+
+            if cue_mode and r.get('global_frac_hist') is not None:
+                gf = 100.0 * np.asarray(r['global_frac_hist'], dtype=float)
+                ax_mid.plot(t, gf, color=col, linestyle=ls, linewidth=2.3, marker=mk,
+                            markevery=me, markersize=5.2, label=lbl)
+            elif r.get('largest_cluster_hist') is not None:
+                lc = 100.0 * np.asarray(r['largest_cluster_hist'], dtype=float)
+                ax_mid.plot(t, lc, color=col, linestyle=ls, linewidth=2.3, marker=mk,
+                            markevery=me, markersize=5.2, label=lbl)
+            else:
+                ax_mid.plot(t, mdist, color=col, linestyle=ls, linewidth=2.3, marker=mk,
+                            markevery=me, markersize=5.2, label=lbl)
+
+            short_tag = r.get('short_label', algo.replace('beeclust_', 'BC-').replace('potential_field', 'APF').upper())
+            bar_labels.append(str(short_tag))
+            bar_d_final.append(float(disp[-1]))
+            bar_m_final.append(float(mdist[-1]))
+
+        ax_disp.set_xlim(0.0, t_max)
+        ax_disp.set_ylim(bottom=0.0)
+        ax_disp.set_title(r'(a) Spatial Dispersion $D(t)$', fontsize=11.0, fontweight='bold', color=DARK_BLACK, pad=6)
+        ax_disp.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        ax_disp.set_ylabel('Dispersion $D(t)$ (m)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+
+        ax_mid.set_xlim(0.0, t_max)
+        if cue_mode:
+            ax_mid.axhline(50.0, color=DARK_RED, linestyle=':', linewidth=1.3)
+            ax_mid.set_ylim(-2.0, 105.0)
+            ax_mid.set_title(r'(b) Global Peak Aggregation $A_{\mathrm{global}}(t)$',
+                             fontsize=11.0, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax_mid.set_ylabel('Swarm at Global Peak (%)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        else:
+            ax_mid.set_ylim(-2.0, 105.0)
+            ax_mid.set_title('(b) Largest Cluster Fraction (%)',
+                             fontsize=11.0, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax_mid.set_ylabel('Largest Cluster (%)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        ax_mid.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+
+        x_pos = np.arange(len(bar_labels))
+        w = 0.34
+        b1 = ax_bar.bar(x_pos - w / 2.0, bar_d_final, width=w, color=DARK_BLUE,
+                        edgecolor=DARK_BLACK, linewidth=1.2, label='Final Dispersion $D$', zorder=3)
+        b2 = ax_bar.bar(x_pos + w / 2.0, bar_m_final, width=w, color=DARK_TEAL,
+                        edgecolor=DARK_BLACK, linewidth=1.2, label='Final Mean Dist', zorder=3)
+        y_bar_hi = max(max(bar_m_final, default=1.0), max(bar_d_final, default=1.0)) * 1.28 + 0.3
+        for bar in list(b1) + list(b2):
+            h = bar.get_height()
+            ax_bar.text(bar.get_x() + bar.get_width() / 2.0, h + 0.03 * y_bar_hi,
+                        f"{h:.2f}", ha='center', va='bottom', fontsize=8.8, fontweight='bold', color=DARK_BLACK)
+        ax_bar.set_xticks(x_pos)
+        ax_bar.set_xticklabels(bar_labels)
+        ax_bar.set_ylim(0.0, y_bar_hi)
+        ax_bar.set_title('(c) Final Cohesion Comparison (Lower = Tighter)',
+                         fontsize=10.8, fontweight='bold', color=DARK_BLACK, pad=6)
+        ax_bar.set_xlabel('Algorithm', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        ax_bar.set_ylabel('Distance (m)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        ax_bar.legend(loc='upper right', fontsize=8.4, frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+
+        for ax in axs:
+            EnvironmentVisualizer._style_lab3_ax(ax)
+
+        handles, labels = ax_disp.get_legend_handles_labels()
+        fig.legend(
+            handles, labels, loc='lower center', bbox_to_anchor=(0.50, 0.015),
+            ncol=min(3, len(handles)), frameon=True, facecolor='white',
+            edgecolor=DARK_NAVY, fontsize=9.4, columnspacing=1.2,
+        )
+
+        fig.subplots_adjust(left=0.058, right=0.978, bottom=0.220, top=0.840, wspace=0.26)
+        os.makedirs(os.path.dirname(save_path) or '.', exist_ok=True)
+        fig.savefig(save_path, dpi=240, facecolor='white')
+        if show_plot and _HAS_DISPLAY:
+            plt.show(block=True)
+        plt.close(fig)
+        return save_path
+
+    @staticmethod
+    def plot_lab4_sensitivity_analysis(
+        runs: list,
+        param_name: str,
+        save_path: str = 'results/lab4_sensitivity_analysis.png',
+        show_plot: bool = False,
+    ) -> str:
+        """Multi-run 2x2 parameter sensitivity analysis figure for Lab 4."""
+        if not runs:
+            raise ValueError("`runs` list cannot be empty.")
+
+        plt.ioff()
+        scenario = str(runs[0].get('scenario', 'obstacle_aggregation'))
+        algo = str(runs[0].get('algorithm_name', ''))
+        cue_mode = any(
+            bool(r.get('cue_enabled', False)) and r.get('global_frac_hist') is not None
+            for r in runs
+        )
+
+        raw_vals = [r.get('param_value', r.get('label', idx)) for idx, r in enumerate(runs)]
+        is_numeric = all(isinstance(v, (int, float, np.number)) for v in raw_vals)
+        runs_ordered = sorted(runs, key=lambda r: float(r['param_value'])) if is_numeric else list(runs)
+
+        fig, axs = plt.subplots(2, 2, figsize=(13.4, 8.2), dpi=100)
+        fig.patch.set_facecolor('white')
+        algo_nice = LAB4_ALGO_STYLES.get(algo, (DARK_BLUE, '-', 'o', algo))[3] if algo else ''
+        fig.suptitle(
+            f"Lab 4 Sensitivity Analysis: {param_name} — {scenario.replace('_', ' ').title()}"
+            + (f"  |  {algo_nice}" if algo_nice else ""),
+            fontsize=12.8, fontweight='bold', color=DARK_BLACK, y=0.968,
+        )
+
+        ax_a, ax_b = axs[0, 0], axs[0, 1]
+        ax_c, ax_d = axs[1, 0], axs[1, 1]
+        t_max = max(float(r['t_data'][-1]) for r in runs_ordered if len(r['t_data']) > 0)
+
+        x_vals, x_tick_labels = [], []
+        final_g_pct, final_l_pct = [], []
+        final_disp, final_mdist, min_seps = [], [], []
+
+        for idx, r in enumerate(runs_ordered):
+            col, ls, mk = LAB4_SWEEP_STYLES[idx % len(LAB4_SWEEP_STYLES)]
+            pval = r.get('param_value', idx)
+            lbl = str(r.get('label', f"{param_name} = {pval}"))
+
+            t = np.asarray(r['t_data'], dtype=float)
+            disp = np.asarray(r['dispersion_hist'], dtype=float)
+            mdist = np.asarray(r['mean_dist_hist'], dtype=float)
+            dmin = np.asarray(r.get('min_dist_hist', [0.0]), dtype=float)
+            me = max(1, len(t) // 8)
+
+            x_vals.append(float(pval) if is_numeric else float(idx))
+            x_tick_labels.append(f"{pval:g}" if is_numeric else str(pval))
+            final_disp.append(float(disp[-1]))
+            final_mdist.append(float(mdist[-1]))
+            min_seps.append(float(np.min(dmin)) if len(dmin) else 0.0)
+
+            if cue_mode:
+                gf = 100.0 * np.asarray(r['global_frac_hist'], dtype=float)
+                lf = 100.0 * np.asarray(r.get('local_frac_hist', np.zeros_like(t)), dtype=float)
+                sel = 100.0 * np.asarray(r.get('selectivity_hist', (gf - lf) / 100.0), dtype=float)
+                ax_a.plot(t, gf, color=col, linestyle=ls, linewidth=2.3, marker=mk,
+                          markevery=me, markersize=5.2, label=lbl)
+                ax_b.plot(t, sel, color=col, linestyle=ls, linewidth=2.2, marker=mk,
+                          markevery=me, markersize=5.2, label=lbl)
+                final_g_pct.append(float(gf[-1]))
+                final_l_pct.append(float(lf[-1]))
+            else:
+                lc = 100.0 * np.asarray(r.get('largest_cluster_hist', np.zeros_like(t)), dtype=float)
+                ax_a.plot(t, disp, color=col, linestyle=ls, linewidth=2.3, marker=mk,
+                          markevery=me, markersize=5.2, label=lbl)
+                ax_b.plot(t, lc, color=col, linestyle=ls, linewidth=2.2, marker=mk,
+                          markevery=me, markersize=5.2, label=lbl)
+
+        x_bar = np.arange(len(x_tick_labels))
+        w = 0.36
+
+        if cue_mode:
+            ax_a.axhline(50.0, color=DARK_RED, linestyle=':', linewidth=1.3)
+            ax_a.set_xlim(0.0, t_max)
+            ax_a.set_ylim(-2.0, 105.0)
+            ax_a.set_title(r'(a) Global Peak Fraction $A_{\mathrm{global}}(t)$',
+                           fontsize=11.0, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax_a.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax_a.set_ylabel('Global Peak (%)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+
+            ax_b.axhline(0.0, color=DARK_GRAY, linestyle=':', linewidth=1.3)
+            ax_b.set_xlim(0.0, t_max)
+            ax_b.set_ylim(-35.0, 105.0)
+            ax_b.set_title(r'(b) Target Selectivity $S(t)=A_{\mathrm{global}}-A_{\mathrm{local}}$',
+                           fontsize=11.0, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax_b.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax_b.set_ylabel('Selectivity (%)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+
+            bg = ax_c.bar(x_bar - w / 2.0, final_g_pct, width=w, color=DARK_GREEN,
+                          edgecolor=DARK_BLACK, linewidth=1.2, label='Global Peak (%)', zorder=3)
+            bl = ax_c.bar(x_bar + w / 2.0, final_l_pct, width=w, color=DARK_BROWN,
+                          edgecolor=DARK_BLACK, linewidth=1.2, label='Local Peak (%)', zorder=3)
+            for bar in list(bg) + list(bl):
+                h = bar.get_height()
+                ax_c.text(bar.get_x() + bar.get_width() / 2.0, h + 1.8, f"{h:.0f}%",
+                          ha='center', va='bottom', fontsize=8.8, fontweight='bold', color=DARK_BLACK)
+            ax_c.set_xticks(x_bar)
+            ax_c.set_xticklabels(x_tick_labels)
+            ax_c.set_ylim(0.0, 114.0)
+            ax_c.set_title(f'(c) Final Peak Distribution Across {param_name}',
+                           fontsize=11.0, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax_c.set_xlabel(param_name, fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax_c.set_ylabel('Final Swarm Fraction (%)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax_c.legend(loc='upper right', fontsize=8.6, frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+
+            ax_dr = ax_d.twinx()
+            l1 = ax_d.plot(x_vals, final_g_pct, color=DARK_GREEN, linewidth=2.4, marker='o', markersize=7.0,
+                           label=r'Final $A_{\mathrm{global}}$ (%)')
+            l2 = ax_dr.plot(x_vals, final_disp, color=DARK_PURPLE, linestyle='--', linewidth=2.2, marker='s', markersize=6.5,
+                            label='Final Dispersion $D$ (m)')
+            ax_d.set_ylim(0.0, 108.0)
+            ax_dr.set_ylim(0.0, max(1.5, max(final_disp) * 1.25))
+            ax_d.set_ylabel(r'Final $A_{\mathrm{global}}$ (%)', fontsize=10.0, fontweight='bold', color=DARK_GREEN)
+            ax_dr.set_ylabel('Final Dispersion $D$ (m)', fontsize=10.0, fontweight='bold', color=DARK_PURPLE)
+            ax_dr.tick_params(labelsize=9.4, colors=DARK_PURPLE)
+            for lbl in ax_dr.get_yticklabels():
+                lbl.set_fontweight('bold')
+            lines_d = l1 + l2
+        else:
+            ax_a.set_xlim(0.0, t_max)
+            ax_a.set_ylim(bottom=0.0)
+            ax_a.set_title(r'(a) Spatial Dispersion $D(t)$ Across Sweep',
+                           fontsize=11.0, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax_a.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax_a.set_ylabel('Dispersion $D(t)$ (m)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+
+            ax_b.set_xlim(0.0, t_max)
+            ax_b.set_ylim(-2.0, 105.0)
+            ax_b.set_title('(b) Largest Cluster Fraction (%)',
+                           fontsize=11.0, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax_b.set_xlabel('Time t (s)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax_b.set_ylabel('Largest Cluster (%)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+
+            bd = ax_c.bar(x_bar - w / 2.0, final_disp, width=w, color=DARK_BLUE,
+                          edgecolor=DARK_BLACK, linewidth=1.2, label='Final Dispersion $D$ (m)', zorder=3)
+            bm = ax_c.bar(x_bar + w / 2.0, final_mdist, width=w, color=DARK_TEAL,
+                          edgecolor=DARK_BLACK, linewidth=1.2, label='Final Mean Dist (m)', zorder=3)
+            y_hi = max(max(final_mdist, default=1.0), max(final_disp, default=1.0)) * 1.28 + 0.3
+            for bar in list(bd) + list(bm):
+                h = bar.get_height()
+                ax_c.text(bar.get_x() + bar.get_width() / 2.0, h + 0.03 * y_hi, f"{h:.2f}",
+                          ha='center', va='bottom', fontsize=8.8, fontweight='bold', color=DARK_BLACK)
+            ax_c.set_xticks(x_bar)
+            ax_c.set_xticklabels(x_tick_labels)
+            ax_c.set_ylim(0.0, y_hi)
+            ax_c.set_title(f'(c) Final Cohesion Across {param_name}',
+                           fontsize=11.0, fontweight='bold', color=DARK_BLACK, pad=6)
+            ax_c.set_xlabel(param_name, fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax_c.set_ylabel('Distance (m)', fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+            ax_c.legend(loc='upper right', fontsize=8.5, frameon=True, facecolor='white', edgecolor=DARK_NAVY)
+
+            ax_dr = ax_d.twinx()
+            l1 = ax_d.plot(x_vals, final_disp, color=DARK_BLUE, linewidth=2.4, marker='o', markersize=7.0,
+                           label='Final Dispersion $D$ (m)')
+            l2 = ax_dr.plot(x_vals, min_seps, color=DARK_RED, linestyle='--', linewidth=2.2, marker='s', markersize=6.5,
+                            label='Min Peer Separation (m)')
+            ax_d.set_ylim(0.0, max(1.5, max(final_disp) * 1.25))
+            ax_dr.set_ylim(0.0, max(1.0, max(min_seps) * 1.30))
+            ax_d.set_ylabel('Final Dispersion $D$ (m)', fontsize=10.0, fontweight='bold', color=DARK_BLUE)
+            ax_dr.set_ylabel('Min Peer Separation (m)', fontsize=10.0, fontweight='bold', color=DARK_RED)
+            ax_dr.tick_params(labelsize=9.4, colors=DARK_RED)
+            for lbl in ax_dr.get_yticklabels():
+                lbl.set_fontweight('bold')
+            lines_d = l1 + l2
+
+        if not is_numeric:
+            ax_d.set_xticks(x_vals)
+            ax_d.set_xticklabels(x_tick_labels)
+        ax_d.set_title(f'(d) Sensitivity Trade-off Across {param_name}',
+                       fontsize=11.0, fontweight='bold', color=DARK_BLACK, pad=6)
+        ax_d.set_xlabel(param_name, fontsize=10.0, fontweight='bold', color=DARK_BLACK)
+        ax_d.legend(lines_d, [ln.get_label() for ln in lines_d], loc='upper center', fontsize=8.5,
+                    frameon=True, facecolor='white', framealpha=0.92, edgecolor=DARK_NAVY)
+
+        for ax in (ax_a, ax_b, ax_c, ax_d):
+            EnvironmentVisualizer._style_lab3_ax(ax)
+
+        handles, labels = ax_a.get_legend_handles_labels()
+        fig.legend(
+            handles, labels, loc='lower center', bbox_to_anchor=(0.50, 0.012),
+            ncol=min(5, len(handles)), frameon=True, facecolor='white',
+            edgecolor=DARK_NAVY, fontsize=9.4, columnspacing=1.1,
+        )
+
+        fig.subplots_adjust(left=0.068, right=0.925, bottom=0.130, top=0.895, wspace=0.28, hspace=0.35)
+        os.makedirs(os.path.dirname(save_path) or '.', exist_ok=True)
+        fig.savefig(save_path, dpi=240, facecolor='white')
+        if show_plot and _HAS_DISPLAY:
+            plt.show(block=True)
+        plt.close(fig)
+        return save_path
+
+
+
     # ==========================================================================
     # EXISTING SHARED METHODS (Fully Preserved for Coursework & Other Labs)
     # ==========================================================================
@@ -1827,6 +2939,8 @@ class EnvironmentVisualizer:
         self.ax_lab2_metrics = None
         self.ax_lab3_metrics_top = None
         self.ax_lab3_metrics_bot = None
+        self.ax_lab4_metrics_top = None
+        self.ax_lab4_metrics_bot = None
 
     def _prompt_save_figure(self, fig, default_filename: str = 'simulation_performance.png'):
         """Renders the figure canvas completely, then prompts the user to save."""

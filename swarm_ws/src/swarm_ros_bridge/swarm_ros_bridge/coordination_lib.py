@@ -171,6 +171,150 @@ class CoordinationAlgorithm:
                 current_state = 'moving'
 
         return u, current_state, timer
+    @staticmethod
+    def evaluate_cue_field(positions, cue_cfg):
+        """
+        Evaluate the Lecture 7 bimodal Gaussian scalar cue field I(p) in [0, 1]
+        for a single 2-D point or an (N, 2) array of agent positions.
+        """
+        pts = np.atleast_2d(np.asarray(positions, dtype=float))
+        if not cue_cfg or not cue_cfg.get("enabled", False):
+            return np.zeros(pts.shape[0], dtype=float)
+        g = cue_cfg["global_peak"]
+        l = cue_cfg["local_peak"]
+        cg = np.asarray(g["center"], dtype=float)
+        cl = np.asarray(l["center"], dtype=float)
+        dg2 = np.sum((pts - cg) ** 2, axis=1)
+        dl2 = np.sum((pts - cl) ** 2, axis=1)
+        val = (
+            float(g["intensity"]) * np.exp(-dg2 / (2.0 * float(g["sigma"]) ** 2))
+            + float(l["intensity"]) * np.exp(-dl2 / (2.0 * float(l["sigma"]) ** 2))
+        )
+        return np.clip(val, 0.0, 1.0)
+
+    @staticmethod
+    def beeclust_hill_wait_time(intensity, tau_max=40.0, k_half=0.60, hill_n=3.0):
+        """Lecture 7 BEECLUST Hill waiting-time law: tau(I) = tau_max * I^n / (I^n + K^n)."""
+        val = max(0.0, float(intensity))
+        if val <= 0.0:
+            return 0.0
+        num = val ** float(hill_n)
+        den = num + (float(k_half) ** float(hill_n))
+        return float(tau_max) * (num / den) if den > 1e-12 else 0.0
+
+    @staticmethod
+    def compute_aggregation_metrics(
+        positions,
+        cluster_radius=2.5,
+        cue_cfg=None,
+        has_obstacle=False,
+        obs_pos=None,
+        obs_radius=0.0,
+        fsm_states=None,
+        speeds=None,
+        stagnation_speed=0.08,
+    ):
+        """
+        Compute Lab 4 & Lecture 7 collective aggregation metrics at one timestep:
+          - dispersion (m)          : D(t) = (1/N) * sum ||p_i - p_bar||
+          - mean_pairwise_dist (m)  : average inter-agent distance
+          - min_inter_agent_dist (m): minimum pairwise separation (safety)
+          - cluster_count           : connected components with >= 2 agents within cluster_radius
+          - largest_cluster_frac    : fraction of swarm in the largest connected cluster
+          - stopped_frac            : fraction in WAIT state (BEECLUST) or below stagnation_speed (APF)
+          - min_obs_clearance (m)   : minimum distance to obstacle surface (if obstacle enabled)
+          - global_peak_frac        : A_global(t) within R_G of c_G (if cue enabled)
+          - local_peak_frac         : A_local(t) within R_L of c_L (if cue enabled)
+          - selectivity             : S(t) = A_global(t) - A_local(t) (if cue enabled)
+        """
+        pos = np.asarray(positions, dtype=float)
+        n = int(pos.shape[0])
+        if n == 0:
+            return {
+                "dispersion": 0.0,
+                "mean_pairwise_dist": 0.0,
+                "min_inter_agent_dist": 0.0,
+                "cluster_count": 0,
+                "largest_cluster_frac": 0.0,
+                "stopped_frac": 0.0,
+                "min_obs_clearance": None,
+                "global_peak_frac": None,
+                "local_peak_frac": None,
+                "selectivity": None,
+            }
+
+        centroid = np.mean(pos, axis=0)
+        radii = np.linalg.norm(pos - centroid, axis=1)
+        dispersion = float(np.mean(radii))
+
+        if n > 1:
+            diff = pos[:, None, :] - pos[None, :, :]
+            dmat = np.linalg.norm(diff, axis=2)
+            mean_dist = float(np.sum(dmat) / (n * (n - 1)))
+            dmat_no_diag = dmat.copy()
+            np.fill_diagonal(dmat_no_diag, np.inf)
+            min_dist = float(np.min(dmat_no_diag))
+        else:
+            dmat = np.zeros((1, 1), dtype=float)
+            mean_dist = 0.0
+            min_dist = 0.0
+
+        # BFS connected components within cluster_radius
+        visited = [False] * n
+        comp_sizes = []
+        for s in range(n):
+            if visited[s]:
+                continue
+            queue = [s]
+            visited[s] = True
+            cnt = 0
+            while queue:
+                u = queue.pop(0)
+                cnt += 1
+                for v in range(n):
+                    if not visited[v] and dmat[u, v] <= float(cluster_radius):
+                        visited[v] = True
+                        queue.append(v)
+            comp_sizes.append(cnt)
+        largest_cluster_frac = float(max(comp_sizes) / n)
+        cluster_count = int(sum(1 for sz in comp_sizes if sz >= 2))
+
+        if fsm_states is not None and len(fsm_states) == n:
+            stopped_frac = float(np.mean(np.asarray(fsm_states, dtype=int) == 2))
+        elif speeds is not None and len(speeds) == n:
+            stopped_frac = float(np.mean(np.asarray(speeds, dtype=float) < float(stagnation_speed)))
+        else:
+            stopped_frac = 0.0
+
+        min_obs_clearance = None
+        if has_obstacle and obs_pos is not None and float(obs_radius) > 0.0:
+            op = np.asarray(obs_pos, dtype=float)
+            min_obs_clearance = float(np.min(np.linalg.norm(pos - op, axis=1) - float(obs_radius)))
+
+        global_frac = None
+        local_frac = None
+        selectivity = None
+        if cue_cfg and cue_cfg.get("enabled", False):
+            g = cue_cfg["global_peak"]
+            l = cue_cfg["local_peak"]
+            cg = np.asarray(g["center"], dtype=float)
+            cl = np.asarray(l["center"], dtype=float)
+            global_frac = float(np.mean(np.linalg.norm(pos - cg, axis=1) <= float(g["zone_radius"])))
+            local_frac = float(np.mean(np.linalg.norm(pos - cl, axis=1) <= float(l["zone_radius"])))
+            selectivity = global_frac - local_frac
+
+        return {
+            "dispersion":           round(dispersion, 4),
+            "mean_pairwise_dist":   round(mean_dist, 4),
+            "min_inter_agent_dist": round(min_dist, 4),
+            "cluster_count":        cluster_count,
+            "largest_cluster_frac": round(largest_cluster_frac, 4),
+            "stopped_frac":         round(stopped_frac, 4),
+            "min_obs_clearance":    round(min_obs_clearance, 4) if min_obs_clearance is not None else None,
+            "global_peak_frac":     round(global_frac, 4) if global_frac is not None else None,
+            "local_peak_frac":      round(local_frac, 4) if local_frac is not None else None,
+            "selectivity":          round(selectivity, 4) if selectivity is not None else None,
+        }
 
     # ==========================================
     # PART 3: FORMATION & FLOCKING ALGORITHMS
@@ -189,25 +333,17 @@ class CoordinationAlgorithm:
         return_raw_force=False,
     ):
         """
-        Leaderless Flocking based on the Olfati-Saber model.
-
-        Mathematical Logic:
-        The control input U is the sum of three terms:
-        1. Gradient-based cohesion/separation: Sum of attractive/repulsive forces to neighbors.
-           f_g = sum( phi(||p_j - p_i||) * n_ij )
-        2. Velocity consensus (Alignment): Damping term matching neighbor velocities.
-           f_d = sum( v_j - v_i )
-        3. Navigational feedback: A weak pull toward a global flocking heading.
-           f_gamma = c * (target_vel - v_i)
-
-        Optional Lab 3 parameters (backward-compatible defaults):
-          - desired_spacing (float): Equilibrium inter-agent spacing (default: 2.0 m).
-          - max_vel (float | None): Optional speed cap on returned control vector.
-          - return_raw_force (bool): If True, returns `(u, raw_force)` for control-effort logging.
+        Leaderless Flocking based on the Olfati-Saber 2nd-order model.
+        Uses operator splitting (exact exponential velocity alignment/navigation
+        followed by unattenuated cohesion impulse) so behavior scales cleanly
+        across both sparse proximity and dense fully connected graphs at dt=0.1 s.
         """
         cur_pos = np.asarray(current_pos, dtype=float)
         cur_vel = np.asarray(current_vel, dtype=float)
-        u = np.zeros(2, dtype=float)
+        f_cohesion = np.zeros(2, dtype=float)
+        f_align = np.zeros(2, dtype=float)
+        sum_neighbor_vel = np.zeros(2, dtype=float)
+        deg = 0
 
         for state in neighbor_states:
             pos_j = np.asarray(state['pos'], dtype=float)
@@ -216,26 +352,35 @@ class CoordinationAlgorithm:
             dist = float(np.linalg.norm(r_ij))
 
             if dist > 1e-6:
-                # 1. Cohesion/Separation (Simplified Alpha-Lattice)
                 spring_force = k_cohesion * (dist - desired_spacing)
-                u += spring_force * (r_ij / dist)
+                f_cohesion += spring_force * (r_ij / dist)
+                f_align += k_alignment * (vel_j - cur_vel)
+                sum_neighbor_vel += vel_j
+                deg += 1
 
-                # 2. Alignment (Velocity Consensus)
-                u += k_alignment * (vel_j - cur_vel)
-
-        # 3. Navigational Heading (applied even for isolated agents in disconnected graphs)
         nav_vector = np.array([math.sin(target_heading), math.cos(target_heading)], dtype=float)
-        u += k_nav * (nav_vector - cur_vel)
+        f_nav = k_nav * (nav_vector - cur_vel)
+        raw_force = f_cohesion + f_align + f_nav
 
-        raw_force = u.copy()
+        # Step 1: Exact local exponential damping toward neighbor/navigation velocity
+        alpha = k_alignment * deg + k_nav
+        if alpha > 1e-9:
+            v_eq = (k_alignment * sum_neighbor_vel + k_nav * nav_vector) / alpha
+            v_damped = v_eq + (cur_vel - v_eq) * math.exp(-alpha * self.dt)
+        else:
+            v_damped = cur_vel
+
+        # Step 2: Unattenuated cohesion/separation acceleration impulse
+        u_vel = v_damped + self.dt * f_cohesion
+
         if max_vel is not None:
-            magnitude = float(np.linalg.norm(u))
+            magnitude = float(np.linalg.norm(u_vel))
             if magnitude > max_vel:
-                u = (u / magnitude) * max_vel
+                u_vel = (u_vel / magnitude) * max_vel
 
         if return_raw_force:
-            return u, raw_force
-        return u
+            return u_vel, raw_force
+        return u_vel
 
     def viscoelastic_formation(
         self,
@@ -253,26 +398,24 @@ class CoordinationAlgorithm:
         return_raw_force=False,
     ):
         """
-        Heterogeneous Viscoelastic Formation Control (Lecture 4, 2nd-order model).
+        Heterogeneous Viscoelastic Formation Control (Rekabi-Bana et al.,
+        IEEE TASE 2025, Section III, Eq. (6)).
 
-        Mathematical Logic:
-        Models interactions as physical springs and dampers to guarantee Lyapunov stability.
-        - Neighbor Interaction: f_ij = k * (r_ij - l_ij) + c * v_ij
-          where l_ij = p_j* - p_i* is the desired relative offset in the target formation.
-        - Target Gravity (Leaders only):
-          f_0 = gamma * (p_i* - p_i) + gamma_c * (v_i* - v_i)
-
-        Optional Lab 3 parameters (backward-compatible defaults):
-          - gamma_c (float): Leader velocity damping gain (default: 0.0 matches coursework;
-            e.g. `gamma * 0.5` enables full Lecture 4 leader damping).
-          - return_raw_force (bool): If True, returns `(u_capped, u_raw)` so Lab 3 can
-            record uncapped control effort F_T = sum(||F_i||).
+        Integrates the 2nd-order acceleration command via operator splitting:
+          1. Exact exponential relative-velocity damping over dt (stable for
+             any c >= 0 and any node degree d_i, from sparse to fully connected).
+          2. Full unattenuated spring and scout target-attraction impulse dt*f_spring
+             (avoids degree-dependent attenuation on dense graphs).
+        Reduces identically to v_des = v + dt * f_spring when c = gamma_c = 0.
         """
         cur_pos = np.asarray(current_pos, dtype=float)
         cur_vel = np.asarray(current_vel, dtype=float)
-        u = np.zeros(2, dtype=float)
+        f_spring = np.zeros(2, dtype=float)
+        f_damp = np.zeros(2, dtype=float)
+        sum_neighbor_vel = np.zeros(2, dtype=float)
+        deg = 0
 
-        # 1. Agent-to-Agent Viscoelastic Interaction
+        # 1. Agent-to-Agent Viscoelastic Interaction: Eq. (6)
         for state in neighbor_states:
             pos_j = np.asarray(state['pos'], dtype=float)
             vel_j = np.asarray(state['vel'], dtype=float)
@@ -281,26 +424,43 @@ class CoordinationAlgorithm:
             r_ij = pos_j - cur_pos
             v_ij = vel_j - cur_vel
 
-            # Position error (Spring) and Velocity error (Damper) relative to formation shape
-            u += k * (r_ij - l_ij) + c * v_ij
+            f_spring += k * (r_ij - l_ij)
+            f_damp += c * v_ij
+            sum_neighbor_vel += vel_j
+            deg += 1
 
-        # 2. Global Target Gravity (Only applied if the agent is a Leader)
+        # 2. Global Target Attraction & Damping (Scouts / Leaders only): Eq. (6)
+        eff_gamma_c = 0.0
+        t_vel = np.zeros(2, dtype=float)
         if is_leader and target_pos is not None:
             pos_error = np.asarray(target_pos, dtype=float) - cur_pos
             t_vel = np.zeros(2, dtype=float) if target_vel is None else np.asarray(target_vel, dtype=float)
-            vel_error = t_vel - cur_vel
-            u += gamma * pos_error + gamma_c * vel_error
+            f_spring += gamma * pos_error
+            f_damp += gamma_c * (t_vel - cur_vel)
+            eff_gamma_c = float(gamma_c)
 
-        raw_force = u.copy()
+        raw_force = f_spring + f_damp
 
-        # Cap maximum velocity magnitude
-        magnitude = float(np.linalg.norm(u))
+        # Step 1: Exact exponential velocity damping (convex -> unconditionally stable)
+        alpha = c * deg + eff_gamma_c
+        if alpha > 1e-9:
+            v_eq = (c * sum_neighbor_vel + eff_gamma_c * t_vel) / alpha
+            v_damped = v_eq + (cur_vel - v_eq) * math.exp(-alpha * self.dt)
+        else:
+            v_damped = cur_vel
+
+        # Step 2: Unattenuated spring + scout target impulse
+        u_vel = v_damped + self.dt * f_spring
+
+        magnitude = float(np.linalg.norm(u_vel))
         if max_vel is not None and magnitude > max_vel:
-            u = (u / magnitude) * max_vel
+            u_vel = (u_vel / magnitude) * max_vel
 
         if return_raw_force:
-            return u, raw_force
-        return u
+            return u_vel, raw_force
+        return u_vel
+
+
 
     def first_order_formation(
         self,
@@ -402,6 +562,47 @@ class CoordinationAlgorithm:
         }
 
     @staticmethod
+    def compute_lyapunov_damping_matrix(adjacency_matrix, leader_ids, k, gamma=0.16, lam=1.0, q_ratio=0.9):
+        """
+        Compute the exact Lyapunov-guaranteed damping matrix C_G from
+        Theorem 1 (Eq. 13) and Corollaries 1-3 of Rekabi-Bana et al. (IEEE TASE 2025):
+            C_G = Q^-1 (Lambda (K_G + Gamma)^-1 Lambda + (K_G + Gamma) Q)
+        with scalar diagonal weights Lambda = lam*I and Q = q*I satisfying
+        Corollary 3: q < lam^2 / (2 * k * d_max + gamma).
+        """
+        A = (np.asarray(adjacency_matrix, dtype=float) > 0).astype(float)
+        n = int(A.shape[0])
+        np.fill_diagonal(A, 0.0)
+        A = np.maximum(A, A.T)
+        deg = np.sum(A, axis=1)
+        d_max = int(np.max(deg)) if n > 0 else 0
+        L = np.diag(deg) - A
+        G = np.zeros((n, n), dtype=float)
+        for lid in leader_ids:
+            if 0 <= int(lid) < n:
+                G[int(lid), int(lid)] = float(gamma)
+        M = float(k) * L + G
+        q_max = (float(lam) ** 2) / (2.0 * float(k) * d_max + float(gamma)) if (d_max > 0 or gamma > 0) else 1.0
+        q = float(q_ratio) * q_max
+        eigs_m = np.linalg.eigvalsh(M)
+        if eigs_m[0] <= 1e-12:
+            raise ValueError(
+                "K_G + Gamma is singular (graph disconnected or no leader with gamma > 0); "
+                "Corollary 1 of Theorem 1 is not satisfied."
+            )
+        C_G = ((float(lam) ** 2) / q) * np.linalg.inv(M) + M
+
+        return {
+            "K_plus_Gamma": M,
+            "C_G": C_G,
+            "k_max_bound": (1.0 - float(gamma)) / (2.0 * d_max) if d_max > 0 else None,
+            "q_max_bound": q_max,
+            "q_used": q,
+            "condition1_satisfied": bool(np.linalg.eigvalsh(M)[0] > 0.0 and np.linalg.eigvalsh(M)[-1] < 1.0),
+        }
+
+
+    @staticmethod
     def compute_swarm_metrics(positions, headings, forces=None, target_positions=None, adjacency_matrix=None):
         """
         Compute Lecture 4 & Coursework collective performance metrics at a timestep:
@@ -488,57 +689,77 @@ class CoordinationAlgorithm:
         """
         Calculates a repulsive vector away from a static geometric obstacle using
         Khatib's Artificial Potential Field method.
-
-        Mathematical Logic:
-        Let 'd' be the distance from the agent to the obstacle center.
-        Let 'd0' be the influence boundary (obs_radius + safe_margin).
-        If the agent enters the influence margin (d < d0), it experiences a repulsive
-        force F_rep derived from the negative gradient of a repulsive potential field.
-
-        Magnitude: |F_rep| = k_rep * (1/d - 1/d0) * (1/d^2)
-        Direction: A normalized unit vector pointing directly away from the obstacle.
         """
-        u = np.zeros(2)
-        vector_to_center = np.array(current_pos) - np.array(obs_pos)
-        dist_to_center = np.linalg.norm(vector_to_center)
+        u = np.zeros(2, dtype=float)
+        vector_to_center = np.asarray(current_pos, dtype=float) - np.asarray(obs_pos, dtype=float)
+        dist_to_center = float(np.linalg.norm(vector_to_center))
 
-        # Calculate distance to the boundary, clamped to prevent div-by-zero crashes
-        dist_to_surface = max(0.01, dist_to_center - obs_radius)
+        # Distance to the obstacle surface, clamped to prevent div-by-zero crashes
+        dist_to_surface = max(0.01, dist_to_center - float(obs_radius))
 
-        # Only repel if inside the influence margin
         if dist_to_surface < safe_margin:
-            direction = vector_to_center / dist_to_center
-            # Khatib's repulsive magnitude using surface distance
-            magnitude = k_rep * ((1.0 / dist_to_surface) - (1.0 / safe_margin)) * (1.0 / (dist_to_surface**2))
+            direction = (vector_to_center / dist_to_center) if dist_to_center > 1e-6 else np.array([1.0, 0.0])
+            magnitude = k_rep * ((1.0 / dist_to_surface) - (1.0 / safe_margin)) * (1.0 / (dist_to_surface ** 2))
             u = direction * magnitude
 
         return u
 
+    @staticmethod
+    def _segment_repulsion(pos, seg_a, seg_b, k_rep, safe_margin):
+        """Khatib repulsive vector away from a finite internal wall segment AB."""
+        ab = seg_b - seg_a
+        denom = float(np.dot(ab, ab))
+        t = float(np.clip(np.dot(pos - seg_a, ab) / max(denom, 1e-9), 0.0, 1.0))
+        closest = seg_a + t * ab
+        diff = pos - closest
+        dist = float(np.linalg.norm(diff))
+        if dist < safe_margin:
+            d_c = max(0.05, dist)
+            direction = (diff / dist) if dist > 1e-6 else np.array([1.0, 0.0])
+            mag = k_rep * ((1.0 / d_c) - (1.0 / safe_margin)) * (1.0 / (d_c ** 2))
+            return direction * mag
+        return np.zeros(2, dtype=float)
+
     def wall_avoidance(self, current_pos, env_size, wall_type, k_rep, safe_margin=1.5):
         """
-        Calculates a repulsive vector away from environment boundaries and internal walls.
+        Calculates a repulsive vector away from outer arena boundaries and internal
+        walls ('none', 'vertical', or 's_curve') using exact point-to-segment
+        Khatib repulsion.
         """
-        u = np.zeros(2)
-        x, y = current_pos[0], current_pos[1]
+        pos = np.asarray(current_pos, dtype=float)
+        u = np.zeros(2, dtype=float)
+        x, y = float(pos[0]), float(pos[1])
 
         # 1. Outer Environment Boundaries
         if x < safe_margin:
-            u[0] += k_rep * (1.0 / max(0.01, x) - 1.0 / safe_margin) * (1.0 / max(0.01, x)**2)
+            d = max(0.05, x)
+            u[0] += k_rep * (1.0 / d - 1.0 / safe_margin) * (1.0 / (d ** 2))
         if x > env_size - safe_margin:
-            u[0] -= k_rep * (1.0 / max(0.01, env_size - x) - 1.0 / safe_margin) * (1.0 / max(0.01, env_size - x)**2)
+            d = max(0.05, env_size - x)
+            u[0] -= k_rep * (1.0 / d - 1.0 / safe_margin) * (1.0 / (d ** 2))
         if y < safe_margin:
-            u[1] += k_rep * (1.0 / max(0.01, y) - 1.0 / safe_margin) * (1.0 / max(0.01, y)**2)
+            d = max(0.05, y)
+            u[1] += k_rep * (1.0 / d - 1.0 / safe_margin) * (1.0 / (d ** 2))
         if y > env_size - safe_margin:
-            u[1] -= k_rep * (1.0 / max(0.01, env_size - y) - 1.0 / safe_margin) * (1.0 / max(0.01, env_size - y)**2)
+            d = max(0.05, env_size - y)
+            u[1] -= k_rep * (1.0 / d - 1.0 / safe_margin) * (1.0 / (d ** 2))
 
-        # 2. Internal Walls (e.g., Vertical Wall at center)
-        map_center = env_size / 2.0
+        # 2. Internal Walls (exact segment distances fix tip singularity & add s_curve)
         if wall_type == 'vertical':
-            # Wall is at x = map_center, spanning from y=0 to y=map_center
-            if y < map_center + safe_margin:
-                dist_to_wall = abs(x - map_center)
-                if dist_to_wall < safe_margin:
-                    direction = 1.0 if x > map_center else -1.0
-                    u[0] += direction * k_rep * (1.0 / max(0.01, dist_to_wall) - 1.0 / safe_margin) * (1.0 / max(0.01, dist_to_wall)**2)
+            segs = [
+                (np.array([env_size * 0.5, 0.0]), np.array([env_size * 0.5, env_size * 0.5])),
+            ]
+        elif wall_type == 's_curve':
+            segs = [
+                (np.array([env_size * 0.4, 0.0]),            np.array([env_size * 0.4, env_size * 0.4])),
+                (np.array([env_size * 0.4, env_size * 0.4]), np.array([env_size * 0.6, env_size * 0.4])),
+                (np.array([env_size * 0.6, env_size * 0.6]), np.array([env_size * 0.6, env_size])),
+                (np.array([env_size * 0.4, env_size * 0.6]), np.array([env_size * 0.6, env_size * 0.6])),
+            ]
+        else:
+            segs = []
+
+        for seg_a, seg_b in segs:
+            u += self._segment_repulsion(pos, seg_a, seg_b, k_rep, safe_margin)
 
         return u
