@@ -1,14 +1,14 @@
-#!/bin/bash
 #!/usr/bin/env bash
 # ===============================================================================
 # File:               setup.bash
-# Description:        [Brief description, e.g., Environment configuration and 
-#                     dependency installation for the simulation.]
-#                     
+# Description:        Host-side environment setup: verifies Docker, builds and
+#                     starts the ROS 2 Humble simulation container, and enables
+#                     X11 display forwarding (macOS XQuartz / Linux).
+#
 # Author:             Fatemeh Rekabi Bana
 # Email:              fatemeh.rekabi-bana@durham.ac.uk
 # Institution:        Durham University, Computer Science Department
-# Course/Module:      [Insert Module Name/Code, e.g., Multi-Agent Systems]
+# Course/Module:      COMP4241 Robotics & Autonomous Systems
 # Date Created:       September 2026
 #
 # License:            MIT License (Free for educational and academic use)
@@ -21,7 +21,7 @@ echo "=== Multi-Agent Robotics Environment Setup ==="
 # 1. Check if Docker is installed
 if ! command -v docker &> /dev/null; then
     echo "⚠️ Docker is not installed."
-    
+
     if [[ "$OSTYPE" == "darwin"* ]]; then
         echo "macOS detected. Checking for Homebrew..."
         if command -v brew &> /dev/null; then
@@ -65,18 +65,32 @@ cd docker
 docker compose build
 docker compose up -d
 
+# 4. Configure X11 Display Forwarding (safe under `set -e`)
+echo ""
+echo "=== Configuring Display Settings ==="
+XHOST_BIN="$(command -v xhost || true)"
+if [ -z "$XHOST_BIN" ] && [ -x "/opt/X11/bin/xhost" ]; then
+    XHOST_BIN="/opt/X11/bin/xhost"
+fi
+
+if [ -n "$XHOST_BIN" ]; then
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        "$XHOST_BIN" +localhost > /dev/null 2>&1 \
+            && echo "✅ X11 display forwarding authorized (macOS XQuartz: localhost)." \
+            || echo "⚠️ XQuartz is not open yet. Open XQuartz and run: $XHOST_BIN +localhost"
+    else
+        "$XHOST_BIN" +local:docker > /dev/null 2>&1 \
+            && echo "✅ X11 display forwarding authorized (Linux: local:docker)." \
+            || echo "⚠️ Could not authorize X11 (headless session or DISPLAY unset). Skipping."
+    fi
+else
+    echo "ℹ️ xhost not found. Skipping X11 authorization (install XQuartz on macOS or VcXsrv on Windows for live plots)."
+fi
+
 echo ""
 echo "=== ✅ Setup Complete! ==="
 echo "The simulation container is now running in the background."
-echo "To enter the environment and run your code, execute:"
+echo "To enter the environment and build/run your workspace, execute:"
 echo ""
 echo "    docker exec -it swarm_ros2_env bash"
 echo ""
-
-echo "=== Configuring Display Settings ==="
-if command -v xhost &> /dev/null; then
-    xhost +
-    echo "X11 display forwarding authorized."
-else
-    echo "xhost not found. Skipping X11 authorization."
-fi

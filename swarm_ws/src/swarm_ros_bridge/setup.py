@@ -11,7 +11,7 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
-        # Add the launch file directory here:
+        # Installs all *launch.py files (including sim_lab5.launch.py)
         (os.path.join('share', package_name, 'launch'), glob(os.path.join('launch', '*launch.[pxy][yma]*'))),
     ],
     install_requires=['setuptools'],
@@ -26,7 +26,7 @@ setup(
             # Register your executable nodes here:
             'sim_node = swarm_ros_bridge.sim_node:main',
             'agent_node = swarm_ros_bridge.agent_node:main',
-            
+
             # New aggregation nodes:
             'sim_aggr_node = swarm_ros_bridge.sim_aggr_node:main',
             'agent_aggr_node = swarm_ros_bridge.agent_aggr_node:main',
@@ -37,6 +37,17 @@ setup(
 
             'sim_node_lab1 = swarm_ros_bridge.sim_node_lab1:main',
             'agent_node_lab1 = swarm_ros_bridge.agent_node_lab1:main',
+
+            'sim_node_lab2 = swarm_ros_bridge.sim_node_lab2:main',
+            'agent_node_lab2 = swarm_ros_bridge.agent_node_lab2:main',
+
+            'sim_node_lab5 = swarm_ros_bridge.sim_node_lab5:main',
+            'agent_node_lab5 = swarm_ros_bridge.agent_node_lab5:main',
+            'sim_lab5_replay = swarm_ros_bridge.sim_lab5_replay:main',
+
+            'sim_node_lab3 = swarm_ros_bridge.sim_node_lab3:main',
+            'agent_node_lab3 = swarm_ros_bridge.agent_node_lab3:main',
+            'sim_lab3_replay = swarm_ros_bridge.sim_lab3_replay:main',
 
         ],
     },

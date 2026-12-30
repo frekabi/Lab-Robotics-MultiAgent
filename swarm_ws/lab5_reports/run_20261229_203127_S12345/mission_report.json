@@ -1,0 +1,191 @@
+{
+  "verdict": "MISSION SUCCESS",
+  "mission_score": 100.0,
+  "criteria": {
+    "S1_deployment_and_consensus": true,
+    "S2_area_coverage": true,
+    "S3_target_acquisition": true,
+    "S4_energy_survival": true,
+    "S5_guided_recall": true
+  },
+  "overall_kpis": {
+    "run_id": "run_20261229_203127_S12345",
+    "config_file": "/workspace/swarm_ws/sim_lab5_config.yml",
+    "active_states": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "recorded_states": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "is_contiguous": true,
+    "duration_s": 138.4,
+    "stop_reason": "s5_mission_recall_complete",
+    "final_coverage_pct": 94.87,
+    "targets_confirmed": 4,
+    "decoys_rejected": 1,
+    "backbone_uptime_pct": 100.0,
+    "scouts_survived": 6,
+    "min_t2_battery_s": 3.38,
+    "max_t1_link_m": 8.748,
+    "min_t1_dist_m": 2.252,
+    "min_t2_dist_m": 0.664,
+    "min_obs_clr_m": 0.3
+  },
+  "per_state": {
+    "1": {
+      "state": 1,
+      "name": "S1: Deployment & Backbone",
+      "available": true,
+      "passed": true,
+      "metrics": {
+        "duration_s": 41.9,
+        "arrival_times_s": {
+          "T1R1": 16.5,
+          "T1R2": 30.5,
+          "T1R3": 36.2
+        },
+        "t_confirm_s": 38.9,
+        "consensus_lag_s": 2.7,
+        "final_form_err_m": {
+          "T1R1": 0.0,
+          "T1R2": 0.0,
+          "T1R3": 0.0
+        },
+        "eps_p_m": 0.2,
+        "max_backbone_link_m": 8.748,
+        "min_t1_spacing_m": 2.252,
+        "min_obs_clearance_m": 0.3,
+        "final_consensus_c": [
+          0.92,
+          0.92,
+          0.92
+        ]
+      },
+      "checks": {
+        "consensus_confirmed": true,
+        "no_premature_trigger": true,
+        "backbone_within_12m": true,
+        "backbone_within_9m_safe": true,
+        "collision_free_t1": true,
+        "debris_clearance_ok": true
+      },
+      "diagnostics": []
+    },
+    "2": {
+      "state": 2,
+      "name": "S2: Area Exploration",
+      "available": true,
+      "passed": true,
+      "metrics": {
+        "duration_s": 72.7,
+        "start_coverage_pct": 8.34,
+        "final_coverage_pct": 94.81,
+        "avg_sweep_rate_m2_s": 4.35,
+        "time_to_80pct_s": 40.5,
+        "time_to_90pct_s": 63.4,
+        "final_overlap_pct": 95.11,
+        "max_tether_steady_m": 8.355,
+        "tether_compliance_pct": 100.0,
+        "backbone_uptime_pct": 100.0
+      },
+      "checks": {
+        "coverage_ge_80pct": true,
+        "backbone_uptime_ge_98pct": true,
+        "tether_compliance_ge_90pct": true
+      },
+      "diagnostics": []
+    },
+    "3": {
+      "state": 3,
+      "name": "S3: Target Verification",
+      "available": true,
+      "passed": true,
+      "metrics": {
+        "duration_s": 93.9,
+        "true_survivors_found": 4,
+        "total_reports_at_base": 4,
+        "false_positives": 0,
+        "duplicate_reports": 0,
+        "decoys_rejected_local": 1,
+        "t_all_verified_s": 111.3,
+        "mean_loc_error_m": 0.69,
+        "max_loc_error_m": 0.853,
+        "peak_thermal_observed": 0.972,
+        "inspect_time_scout_s": 9.1,
+        "mule_time_scout_s": 7.9,
+        "num_relay_events": 4
+      },
+      "checks": {
+        "all_4_survivors_found": true,
+        "zero_false_positives": true,
+        "zero_duplicate_reports": true,
+        "mean_loc_err_le_1_5m": true
+      },
+      "diagnostics": []
+    },
+    "4": {
+      "state": 4,
+      "name": "S4: Mobile Recharging",
+      "available": true,
+      "passed": true,
+      "metrics": {
+        "duration_s": 99.4,
+        "scouts_survived": 6,
+        "dead_scouts": [],
+        "min_battery_s": 3.38,
+        "min_soc_pct": 11.3,
+        "s4_entries_total": 18,
+        "charge_cycles_done": 18,
+        "mean_charge_dur_s": 3.76,
+        "max_dock_queue": 3,
+        "avg_t1_pad_util_pct": 22.6,
+        "fleet_s4_time_pct": 23.6,
+        "fleet_charging_pct": 10.9
+      },
+      "checks": {
+        "all_6_scouts_survived": true,
+        "min_soc_positive": true,
+        "no_hysteresis_chatter": true,
+        "manageable_dock_queue": true
+      },
+      "diagnostics": []
+    },
+    "5": {
+      "state": 5,
+      "name": "S5: Completion & Recall",
+      "available": true,
+      "passed": true,
+      "metrics": {
+        "segment_duration_s": 27.1,
+        "scouts_docked": 6,
+        "return_time_s": 25.1,
+        "time_to_phi_0_90_s": 4.2,
+        "mean_alignment_phi": 0.885,
+        "peak_alignment_phi": 0.998,
+        "min_inter_scout_m": 0.976,
+        "min_obs_clearance_m": 0.448,
+        "final_mean_dist_m": 2.5
+      },
+      "checks": {
+        "all_6_scouts_docked": true,
+        "collision_free_scouts": true,
+        "debris_clearance_ok": true,
+        "high_flocking_alignment": true,
+        "within_30s_return": true
+      },
+      "diagnostics": []
+    }
+  },
+  "failure_points": [],
+  "advisory_warnings": [
+    "[Margin] Type 2 min spacing 0.66 m briefly dipped below soft target 0.80 m (no physical contact)."
+  ]
+}
